@@ -1,0 +1,15 @@
+actual_cm,map_error_mm,base_height_mm,min_margin_rad,limiting_joint,time_s,status,passed,displacement_m,max_roll_deg,max_pitch_deg
+6,-20,286,0.301363,FL_calf_joint,9.65,nominal,1,1.0216,2.558,4.176
+6,-10,286,0.242002,FL_calf_joint,9.65,nominal,1,1.0338,1.679,2.643
+6,-5,286,0.210986,FL_calf_joint,9.65,nominal,1,1.0377,1.675,1.891
+6,0,286,0.178976,FL_calf_joint,9.65,nominal,1,1.0429,1.757,1.592
+6,5,286,0.14588,FL_calf_joint,9.65,nominal,1,1.0426,1.919,2.398
+6,10,286,0.111585,FL_calf_joint,9.65,nominal,1,1.0355,2.062,3.189
+8,-20,286,0.178976,FL_calf_joint,9.65,nominal,1,1.0218,2.608,4.031
+8,-10,286,0.111585,FL_calf_joint,9.65,nominal,1,1.0345,1.675,2.51
+8,-5,286,0.07596,FL_calf_joint,9.65,nominal,1,1.0394,1.699,1.768
+8,0,286,0.038844,FL_calf_joint,9.65,nominal,1,1.0447,1.831,1.61
+8,5,286,4.2e-05,FL_calf_joint,9.65,low_margin,,,,
+8,5,282,0.038844,FL_calf_joint,9.65,replanned,1,1.0468,2.472,2.43
+8,10,286,-0.040692,FL_calf_joint,9.65,out_of_range,,,,
+8,10,278,0.038844,FL_calf_joint,9.65,replanned,1,1.0425,3.87,3.233
