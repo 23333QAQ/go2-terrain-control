@@ -6,3 +6,5 @@ __pycache__/
 .env.*
 /Go2-terrain-demo.zip
 /results/check-*.png
+
+/runs/
