@@ -1,6 +1,16 @@
 # Go2 四足机器人运动控制与自主探索
 
-## 震后楼层探索与激光建图
+## 起伏废墟中的 PPO 运控与自主建图
+
+Go2 在 40 × 30 米的震后楼层里从空白地图出发，跨过断板、碎砖和横梁，探索 13 个房间并尝试返回起点。此前的复杂地形 PPO 经转向微调后负责关节控制，规划器根据实时激光地图和已测高程选路。仿真提供位姿。
+
+**共 90 次对照试验。** 3.5 cm 起伏下，原步态配合信息增益完成 1/5，微调 PPO 配合地形风险规划完成 5/5。7 cm 起伏下，同一风险方案完成 0/5，所有方案最多完成 1/5。完整报告列出了每组的覆盖率、跌倒和超时。
+
+[实验设计、结果与复现](exploration/rough.md) · [四组同步视频](results/exploration/rough/comparison.mp4) · [原速步态视频](results/exploration/rough/rough-risk.mp4) · [下载交互回放](results/exploration/rough/index.html) · [7 cm 压力测试](results/exploration/rough/stress/benchmark.png)
+
+![Go2 在起伏地面的探索轨迹与实际落足](results/exploration/rough/scene.png)
+
+## 平地对照实验与激光建图
 
 在 40 × 30 米、13 个房间的 MuJoCo 仿真中，Go2 靠 12 个关节的力矩控制行走和转向。机器狗从空白地图开始，根据局部扫描发现门洞，选择尚未探索的方向，再沿已知通路返回起点。实验使用仿真位姿，地面平坦，障碍物需要绕行。
 
