@@ -71,6 +71,12 @@ class Trace:
         # continue for half a metre, so the hind feet can clear the stairs.
         self.entry = self.crossing(EDGE - .3)
         self.exit = self.crossing(LANDING + .58)
+        # The protected controller can stop just short of the scoring line.
+        # Switch to the wide shot as soon as the first landing pause starts.
+        if self.hard:
+            pauses = np.flatnonzero(self.wait & (self.q[:, 0] >= LANDING))
+            if len(pauses):
+                self.exit = min(self.exit, int(pauses[0]))
         if not self.exit:
             raise ValueError('This replay expects the initial eastbound approach')
         self.gate = (self.last, self.last)
@@ -425,7 +431,9 @@ def movie(trace, out, stills=False):
         if np.any(tr.wait):
             waiting = np.flatnonzero(tr.wait)
             delta = tr.mover[waiting, :2]-tr.q[waiting, :2]
-            tick = int(waiting[np.argmin(np.linalg.norm(delta, axis=1))])
+            # Show the vehicle crossing the robot's heading, even if the
+            # closest approach happens later when the vehicle has parked.
+            tick = int(waiting[np.argmin(np.abs(delta[:, 1]))])
             targets[tick] = 'yield'
         d.qpos[:] = tr.q[tick]
         d.mocap_pos[0] = tr.mover[tick]
