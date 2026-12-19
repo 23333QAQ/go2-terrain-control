@@ -1,5 +1,15 @@
 # Go2 四足机器人运动控制与自主探索
 
+## 连续上楼与双层场地激光建图
+
+[观看 43 秒同步视频](results/yaoqi/terrace/terrace.mp4) · [下载离线三维点云回放](results/yaoqi/terrace/index.html) · [场景与最终地图](results/yaoqi/terrace/overview.png) · [对照结果](results/yaoqi/terrace/summary.png) · [复现说明](exploration/terrace/README.md)
+
+Go2 在 14.4 × 10.8 米的场地内从空白地图出发，沿指定方向登上 6 级楼梯，每级高 7.5 厘米。到达平台后，根据激光扫描选择下一处观测位置，经北侧坡道下行，穿过 35.4 厘米高的门梁并返航。
+
+![四足机器人爬楼和同步更新的高程地图](results/yaoqi/terrace/stairs.png)
+
+演示记录了 367 帧扫描和 145,460 个点，地面观测覆盖率为 99.51%。建图采用仿真真值位姿和理想命中标签。另在同一建筑的 10 种碎块布局上做对照，微调 PPO 配合信息增益选点，60 秒平均覆盖率为 98.40%，9 次返航，1 次失稳。
+
 ## ETH 图 3 地形上的 Go2 强化学习
 
 [17 秒训练前后回放](results/yaoqi/fig3/go2-trials.mp4) · [40 米全景](results/yaoqi/fig3/overview.png) · [训练细节和复现](exploration/fig3/README.md) · [1,152 条试验记录](results/yaoqi/fig3/trials.csv) · [策略权重](results/yaoqi/fig3/checkpoints/fig3_actor.npz)
