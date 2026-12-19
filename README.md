@@ -1,5 +1,15 @@
 # Go2 四足机器人运动控制与自主探索
 
+## ETH 图 3 地形上的 Go2 强化学习
+
+[17 秒训练前后回放](results/yaoqi/fig3/go2-trials.mp4) · [40 米全景](results/yaoqi/fig3/overview.png) · [训练细节和复现](exploration/fig3/README.md) · [1,152 条试验记录](results/yaoqi/fig3/trials.csv) · [策略权重](results/yaoqi/fig3/checkpoints/fig3_actor.npz)
+
+用 ETH 开源模块和波函数坍缩求解器拼接楼梯、平台、岩坡，再添加有碰撞的悬空障碍。下面展示训练图 0 的实际几何和相同视角下的变化。图中布局由本次随机种子生成。
+
+![训练图 0 的拼接顺序及添加悬空障碍前后对照](results/yaoqi/fig3/fig3.png)
+
+4 张测试图共 384 条短路线。原 PPO 成功 150 条，原 PPO 加规则下蹲成功 274 条，重新训练的 PPO 成功 269 条。收益集中在低顶通行，大高差上行仍困难。这个实验测量局部运控，下面的自主探索与建图结果来自早期场景。
+
 ## Go2 自主穿越低顶通道并建图
 
 [15 秒同步对比视频](results/yaoqi/confined/gate-comparison.mp4) · [下载离线交互回放](results/yaoqi/confined/index.html) · [实验设计和复现](exploration/confined.md) · [全部 60 次结果](results/yaoqi/confined/benchmark.csv)
