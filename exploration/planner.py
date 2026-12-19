@@ -99,7 +99,7 @@ def steer(pose, target):
 
 
 class Explorer:
-    """Both planners share their reachable candidate set, path and follower."""
+    """All frontier planners share their reachable candidate set, path and follower."""
 
     def __init__(self, mode, home):
         self.mode, self.home = mode, np.array(home)
@@ -150,6 +150,9 @@ class Explorer:
                     dx, dy = np.array([j, i])*CELL + .5*RES - xy
                     turn = 1 - math.cos(math.atan2(dy, dx) - pose[2])
                     travel = steps[u]*CELL
+                    if self.mode == 'utility':
+                        # GB-L-style utility frontier. Distances in metres.
+                        return gain * math.exp(-.2 * travel)
                     # Adding a prior for small frontiers and a superlinear
                     # cost keeps the robot from abandoning nearby blind spots.
                     return (gain+12)/(travel + 1.5 + 1.6*turn)**1.7
@@ -157,7 +160,7 @@ class Explorer:
                 # Finish an adjacent pocket before taking a long detour.
                 # Near the end, use a short local tour to clear small occlusions.
                 close = steps.argmin()
-                if steps[k]*CELL > 6 and steps[close]*CELL < 3.5:
+                if self.mode == 'gain' and steps[k]*CELL > 6 and steps[close]*CELL < 3.5:
                     k = close
             i, j = ii[k], jj[k]
             self.returning = False

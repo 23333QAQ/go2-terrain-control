@@ -14,7 +14,7 @@ from .planner import Reactive, Explorer
 from .walk import Walker, DT
 from .score import evaluate, reachable_mask
 
-MODES = ('reactive', 'nearest', 'gain')
+MODES = ('reactive', 'nearest', 'utility', 'gain')
 SCAN_STEPS = 10
 
 
