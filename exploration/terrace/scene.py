@@ -11,6 +11,7 @@ from ..fig3.physics import footprint
 WIDTH, HEIGHT = 14.4, 10.8
 START = (1.45, 2.2, 0.)
 RISER = .075
+HARD_RISER = .09
 TREAD = .42
 STEPS = 6
 EDGE = 4.
@@ -27,7 +28,9 @@ def vec(*v):
     return ' '.join(f'{x:.10g}' for x in v)
 
 
-def build(visual=False, *, riser=RISER, seed=41, xml=False):
+def build(visual=False, *, riser=None, seed=41, xml=False, hard=False):
+    if riser is None:
+        riser=HARD_RISER if hard else RISER
     root = model_root(visual)
     body = root.find('worldbody')
     floor = body.find("geom[@name='floor']")
@@ -109,6 +112,9 @@ def build(visual=False, *, riser=RISER, seed=41, xml=False):
         for j in range(8):
             a,b = (x,y)+rng.uniform(-.5,.5,2)
             box(f'chip_{k}_{j}',a,b,.21,.18,base,base+rng.uniform(.009,.029),5,(.72,.70,.68))
+    if hard:
+        from .hazards import decorate
+        decorate(body,box,top)
     text = ET.tostring(root,encoding='unicode')
     return text if xml else mj.MjModel.from_xml_string(text)
 

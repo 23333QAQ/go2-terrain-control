@@ -26,6 +26,22 @@ def points(path, total):
     return b64encode(packed.tobytes()).decode('ascii'), stride
 
 
+def traffic_log(rec, ticks, n):
+    """Only publish observed XY cells. True carrier height anchors the 2D overlay."""
+    if 'hard' not in rec or not bool(rec['hard']):
+        return {}
+    traffic, mover, wait = rec['traffic'], rec['mover'], rec['wait']
+    contact = rec['cart_hit'] if 'cart_hit' in rec else np.zeros(n, bool)
+    if (traffic.shape != (len(ticks), 108, 144) or mover.shape != (n, 3)
+            or wait.shape != (n,) or contact.shape != (n,)):
+        raise ValueError('Inconsistent traffic data')
+    hits = []
+    for k, grid in zip(ticks, traffic):
+        cells = np.flatnonzero(grid).tolist()
+        hits.append([round(float(mover[k, 2])*1000), *cells] if cells else [])
+    return dict(traffic=hits, wait=wait.astype(int).tolist(), contact=contact.astype(int).tolist())
+
+
 def build(root, out):
     root, out = Path(root), Path(out)
     with np.load(root/'trace.npz', allow_pickle=False) as rec:
@@ -34,6 +50,7 @@ def build(root, out):
         dt = float(rec['dt'])
         supports = rec['support']
         riser = float(rec['riser']) if 'riser' in rec else None
+        moving = traffic_log(rec, ticks, len(q))
     if (not len(q) or q.shape != (len(q), 19) or z.shape != (len(q),)
             or supports.shape != (len(q), 6, 4) or not np.isfinite(q).all()
             or not np.isfinite(z).all() or not np.isfinite(dt) or dt <= 0
@@ -51,7 +68,7 @@ def build(root, out):
     first = np.where(supports.any(axis=0), supports.argmax(axis=0), -1)
     scans = np.column_stack((ticks, (counts+stride-1)//stride, np.rint(coverage*1e6))).astype(int)
     payload = dict(dt=dt, frames=frames.tolist(), scans=scans.tolist(),
-                   first=first.tolist(), riser=riser, cloud=cloud)
+                   first=first.tolist(), riser=riser, cloud=cloud, **moving)
     template = Path(__file__).with_suffix('.html').read_text(encoding='utf-8')
     html = template.replace('__DATA__', json.dumps(payload, separators=(',', ':'), allow_nan=False))
     out.parent.mkdir(parents=True, exist_ok=True)

@@ -72,6 +72,14 @@ section+section{border-top:1px solid var(--edge)}
 #clock{font-size:17px;font-weight:700;min-width:74px;text-align:center}
 select{font-size:14px}
 footer{line-height:1.65;margin:13px 5px 0}
+body:not(.hard) .hardOnly{display:none}
+#trafficInfo{position:absolute;top:12px;left:50%;transform:translateX(-50%);padding:6px 12px;white-space:nowrap;font-size:14px;border-radius:8px;border:1px solid #456479;color:#dbecf8;background:#112b40ed;pointer-events:none}
+#trafficInfo.seen{color:#ffb9ad;border-color:#f86352}
+#trafficInfo.stop{background:#ad3026;color:white;border-color:#ffc9aa;font-weight:600}
+#trafficJump{font-size:14px;border-color:#e8b5ac;color:#ad3026}
+#trafficJump:hover{background:#fff1ee}
+.legend .cart{border-radius:50%;background:#f43d32}
+@media(max-width:1060px){#trafficInfo{font-size:12px;top:58px;left:14px;transform:none}.hard .player{flex-wrap:wrap}.hard .legend{column-gap:10px}}
 @media(min-width:861px) and (max-height:825px){main{padding-top:10px}header{margin-bottom:10px}.player{padding:8px 15px;margin-top:10px}.legend,.strip{padding-block:7px}section{padding-block:10px}footer{margin-top:8px}#box{min-height:clamp(350px,calc(100vh - 267px),540px)}}
 @media(max-width:1080px){.layout{grid-template-columns:minmax(0,1fr) 265px}.tools button{padding:5px 8px}.strip{gap:8px}section{padding:14px}.meta{font-size:13px}.split b{font-size:18px}}
 @media(max-width:860px){.layout{display:flex;flex-direction:column;gap:10px}aside{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}section+section{border-top:0;border-left:1px solid var(--edge)}.meta{display:none}#box{min-height:51vh}.player{gap:9px;padding:10px}.hint,.how{font-size:12px}.player{flex-wrap:wrap}#steps{gap:2px}section{padding:11px}.strip{padding:8px 10px}.legend{padding:9px}.split{gap:6px}}
@@ -81,7 +89,7 @@ footer{line-height:1.65;margin:13px 5px 0}
 <body><main>
 <header>
  <div class="row"><svg viewBox="0 0 32 32" class="logo" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M2 10 16 3 30 10 16 17Z"/><path d="M2 16 16 23 30 16M2 22 16 29 30 22"/></svg>
- <div><h1>Go2 三维激光建图</h1><p class="muted">双层场地 · MuJoCo 仿真回放</p></div></div>
+ <div><h1>Go2 三维激光建图</h1><p class="muted">双层场地 · <span class="hardOnly">动态干扰 · </span>MuJoCo 仿真回放</p></div></div>
  <div class="meta"><span>14.4 × 10.8 m</span><span>32 线雷达</span><span>6 m 量程</span><span>4 cm 体素</span></div>
 </header>
 <div class="layout">
@@ -93,10 +101,11 @@ footer{line-height:1.65;margin:13px 5px 0}
  <div id="box">
   <canvas id="map" tabindex="0" aria-label="拖动旋转，滚轮缩放，Shift 拖动平移，方向键旋转"></canvas>
   <div class="coord"><b id="coords"></b><span id="scale"></span></div>
+  <div class="hardOnly" id="trafficInfo"></div>
   <div class="zoom"><button id="plus" aria-label="放大">+</button><button id="minus" aria-label="缩小">−</button></div>
   <div class="how">拖动旋转　滚轮缩放　Shift 拖动平移</div>
  </div>
- <div class="legend"><span>地面高程　0 <i class="bar"></i> <b id="zmax"></b></span><span><i></i>墙体与碎块</span><span><i class="beam"></i>悬空障碍</span><span><i class="line"></i>机身轨迹</span></div>
+ <div class="legend"><span>地面高程　0 <i class="bar"></i> <b id="zmax"></b></span><span><i></i>墙体与碎块</span><span><i class="beam"></i>悬空障碍</span><span class="hardOnly"><i class="cart"></i>搬运车回波</span><span><i class="line"></i>机身轨迹</span></div>
 </div>
 <aside>
  <section><div class="between"><h2>地面覆盖率</h2><small id="scans"></small></div>
@@ -114,14 +123,14 @@ footer{line-height:1.65;margin:13px 5px 0}
 </aside>
 </div>
 <div class="player"><button id="play">▶ 重播</button><output id="clock"></output><input type="range" id="scrub" min="0" step="1" aria-label="回放时间"><small id="duration"></small>
-<select id="speed" aria-label="倍速"><option value="0.5">0.5×</option><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option><option value="8">8×</option></select><button id="end">终点</button></div>
-<footer>彩色点云只显示当时已采集的激光首次回波，使用仿真位姿与理想物体标签。轨迹叠加在点云上方。覆盖率按已测地面格占非墙体参考格的比例计算，切换显示图层不改变统计。</footer>
+<select id="speed" aria-label="倍速"><option value="0.5">0.5×</option><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option><option value="8">8×</option></select><button class="hardOnly" id="trafficJump"></button><button id="end">终点</button></div>
+<footer><span class="hardOnly">仿真标签区分动静。红点标记最近一帧扫描命中搬运车的网格，显示高度取车体中心真值，动态回波不计入静态地图。</span>彩色点云只显示当时已采集的激光首次回波，使用仿真位姿与理想物体标签。轨迹叠加在点云上方。覆盖率按已测地面格占非墙体参考格的比例计算，切换显示图层不改变统计。</footer>
 </main>
 <script>
 'use strict';
 const record=__DATA__;
 const el=id=>document.getElementById(id);
-const {dt,frames,scans,first,riser}=record;
+const {dt,frames,scans,first,riser,traffic,wait,contact}=record;
 const last=frames.length-1, PI=Math.PI, rad=PI/180;
 const raw=atob(record.cloud), view=new DataView(Uint8Array.from(raw,c=>c.charCodeAt(0)).buffer);
 const n=raw.length/7, X=new Float32Array(n), Y=new Float32Array(n), Z=new Float32Array(n), G=new Uint8Array(n), RGB=new Uint32Array(n);
@@ -146,6 +155,14 @@ el('duration').textContent='/ '+clock(last*dt);
 el('riser').textContent=riser?(riser*100).toFixed(1)+' cm / 级':'';
 const seek=el('scrub');seek.max=last;
 let now=last, playing=false, prev=0, position=last, yaw=23, elev=40, zoom=1, panX=0, panY=0, dirty=true, cached=-1;
+if(traffic){
+ document.body.classList.add('hard');
+ const btn=el('trafficJump'), stop=wait.indexOf(1), seen=traffic.findIndex(frame=>frame.length>0);
+ btn.disabled=stop<0&&seen<0;
+ btn.textContent=stop>=0?'查看让行（共 '+(dt*wait.reduce((a,b)=>a+b,0)).toFixed(2)+' s）':seen>=0?'定位搬运车':'无搬运车回波';
+ btn.title=stop>=0?'跳至首次停车让行，时长为全程累计值':'跳至首次观测';
+ btn.onclick=()=>jump(stop>=0?stop:scans[seen][0]);
+}
 const buttons=first.map((times,i)=>{
  const b=document.createElement('button'), t=Math.min(...times.filter(k=>k>=0));
  b.innerHTML='<span>'+(i+1)+'</span><span class="feet"><i></i><i></i><i></i><i></i></span>';
@@ -193,6 +210,22 @@ function raster(count){
  }
  paint.putImageData(pixels,0,0);
 }
+function drawTraffic(scan){
+ const [z,...cells]=traffic[scan],line=el('trafficInfo');
+ const status=contact[now]?'发生碰撞':wait[now]?'停车让行':'无让行指令';
+ line.classList.toggle('seen',cells.length>0);
+ line.classList.toggle('stop',Boolean(wait[now]||contact[now]));
+ line.textContent=(cells.length?'搬运车回波 '+cells.length+' 格':'未观测到搬运车')+'　·　'+status;
+ if(!cells.length||el('floorOnly').checked)return;
+ const r=clamp(.057*scale,3*dpr,10*dpr);
+ ctx.save();ctx.fillStyle='#fa3930';ctx.strokeStyle='#fff4dc';ctx.lineWidth=1.25*dpr;
+ ctx.beginPath();
+ for(const id of cells){
+   const [x,y]=screen((id%144+.5)*.1-7.2,(Math.floor(id/144)+.5)*.1-5.4,z/1000-.48);
+   ctx.moveTo(x+r,y);ctx.arc(x,y,r,0,2*PI);
+ }
+ ctx.stroke();ctx.fill();ctx.restore();
+}
 function drawMap(scan){
  projection();
  if(dirty||cached!==scan){raster(scans[scan][1]);cached=scan;dirty=false}
@@ -209,6 +242,7 @@ function drawMap(scan){
   ctx.lineWidth=2.8*dpr;ctx.strokeStyle='#ff648b';ctx.stroke();
   ctx.beginPath();ctx.arc(...s,5*dpr,0,2*PI);ctx.fillStyle='#143048';ctx.fill();ctx.lineWidth=2*dpr;ctx.strokeStyle='white';ctx.stroke();
  }
+ if(traffic)drawTraffic(scan);
  ctx.save();ctx.translate(...p);ctx.rotate(Math.atan2(-se*Math.sin(h),Math.cos(h)));ctx.scale(dpr,dpr);
  ctx.beginPath();ctx.moveTo(13,0);ctx.lineTo(-9,-8);ctx.lineTo(-5,0);ctx.lineTo(-9,8);ctx.closePath();
  ctx.strokeStyle='#071929';ctx.lineWidth=4;ctx.stroke();ctx.fillStyle='#ff6286';ctx.fill();

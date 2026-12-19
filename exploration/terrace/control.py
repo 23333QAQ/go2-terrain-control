@@ -25,11 +25,13 @@ class Walker(PolicyWalker):
     contacts holds the union of geom pairs across eight physics substeps.
     drop is the filtered crouch reference in metres, not a sensor reading.
     """
-    def __init__(self, m, d, ground, roof, x, y, yaw, *, policy='fig3'):
+    def __init__(self, m, d, ground, roof, x, y, yaw, *, policy='fig3', guarded=False):
         super().__init__(m, d, ground, x, y, yaw)
         if policy not in ('original','rule','fig3'):
             raise ValueError(policy)
         self.policy = policy
+        self.guarded = guarded
+        self.crouch_floor = 0.
         self.roof = roof
         self.drop = 0.
         self.contacts = set()
@@ -80,6 +82,12 @@ class Walker(PolicyWalker):
             action = self.actor(obs)
             self.last = action[:12]
             crouch = max(0.,float(action[12]))
+            if self.guarded:
+                # Enforce a minimum crouch from the same local probes the
+                # policy sees. Release it slowly when a turn rotates the probes.
+                need = float(obs[80:105].max())
+                self.crouch_floor = max(min(1., need*1.35), self.crouch_floor-.02)
+                crouch = max(crouch, self.crouch_floor)
         else:
             self.last = self.actor(obs[:80])
             crouch = float(obs[80:105].max()) if self.policy=='rule' else 0.

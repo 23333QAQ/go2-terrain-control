@@ -1,7 +1,7 @@
 """Incremental maps from 32-channel MuJoCo first returns with ideal pose and labels.
 
-Only hits enter the map. The robot and decorative geometry are invisible to this
-simulated sensor. Geom groups supply ideal semantics, not learned classifications.
+Only static hits enter the map. Group 4 traffic occludes beams and appears in
+the latest scan only. Geom groups supply ideal semantics.
 """
 from pathlib import Path
 
@@ -12,7 +12,7 @@ from .scene import SHAPE, RES
 
 RANGE = 6.
 VOXEL = .04
-GROUPS = np.array([1, 1, 0, 0, 0, 1], np.uint8)
+GROUPS = np.array([1, 1, 0, 0, 1, 1], np.uint8)
 OFFSET = np.array([.30, 0., .045])
 ELEVATIONS = np.array([-63, -52, -44, -38, -31, -27, -24, -21, -19, -17, -15,
                        -13, -11.5, -10, -9, -8, -7, -6, -5, -4, -3, -2, -1,
@@ -25,6 +25,7 @@ class Survey:
         self.height = np.full(SHAPE, np.nan, np.float32)
         self.wall = np.zeros(SHAPE, bool)
         self.roof = np.zeros(SHAPE, bool)
+        self.traffic = np.zeros(SHAPE, bool)
         self._d2 = np.full(self.height.size, np.inf)
         az, el = np.meshgrid(np.deg2rad(np.arange(360)), np.deg2rad(ELEVATIONS))
         self._rays = np.stack([np.cos(az)*np.cos(el), np.sin(az)*np.cos(el), np.sin(el)], -1).reshape(-1, 3)
@@ -55,7 +56,8 @@ class Survey:
         xy = (xyz[:, :2] - .0005*normals[:, :2])/RES
         x, y = np.floor(xy).astype(np.int32).T
         ok = (x >= 0) & (x < SHAPE[1]) & (y >= 0) & (y < SHAPE[0])
-        for label, layer in ((0, self.wall), (1, self.roof)):
+        self.traffic.fill(False)
+        for label, layer in ((0, self.wall), (1, self.roof), (4, self.traffic)):
             mask = ok & (group == label)
             layer[y[mask], x[mask]] = True
         # Vertical stair faces belong in the cloud but are not support surfaces.
@@ -67,7 +69,11 @@ class Survey:
         np.minimum.at(self._d2, cells, d2)
         use = better & (d2 == self._d2[cells])
         self.height.ravel()[cells[use]] = xyz[idx[use], 2]
-        self._cloud(xyz, group)
+        static = group != 4
+        if static.all():
+            self._cloud(xyz, group)
+        else:
+            self._cloud(xyz[static], group[static])
 
     def _cloud(self, xyz, group):
         # One actual first-return sample per 4 cm voxel, no synthesized surfaces.

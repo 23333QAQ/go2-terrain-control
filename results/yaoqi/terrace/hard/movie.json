@@ -1,0 +1,44 @@
+{
+  "fps": 25,
+  "frames": 1066,
+  "duration_s": 42.64,
+  "still_hold_s": 3.0,
+  "source_hz": 50,
+  "last_tick": 4178,
+  "scans": 419,
+  "coverage": 0.9783210772610066,
+  "riser_m": 0.09,
+  "shots": {
+    "0": "start",
+    "382": "stairs",
+    "2416": "mapping",
+    "4178": "overview",
+    "3801": "gate",
+    "788": "yield"
+  },
+  "speed_segments": [
+    {
+      "tick": 0,
+      "speed": 1.0
+    },
+    {
+      "tick": 1102,
+      "speed": 4.5
+    },
+    {
+      "tick": 3677,
+      "speed": 1.0
+    },
+    {
+      "tick": 3927,
+      "speed": 4.5
+    },
+    {
+      "tick": 4178,
+      "speed": 0.0
+    }
+  ],
+  "hard": true,
+  "wait_s": 6.12,
+  "traffic_scans": 151
+}

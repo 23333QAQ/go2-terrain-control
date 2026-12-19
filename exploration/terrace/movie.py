@@ -16,7 +16,7 @@ import mujoco as mj
 import numpy as np
 from PIL import Image, ImageDraw
 
-from ..confined_render import camera, illuminate, studio
+from ..confined_render import camera, illuminate, still, studio
 from ..movie import dot, text
 from ..rough_movie import smooth
 from .scene import build, EDGE, HEIGHT, LANDING, RES, RISER, SHAPE, STEPS, TREAD, WIDTH
@@ -32,6 +32,9 @@ HEIGHTS = np.array([[43, 124, 181], [53, 181, 182], [140, 227, 176]], dtype=floa
 WALL, ROOF, UNSEEN = (234, 241, 246), (255, 132, 81), (20, 40, 57)
 
 
+TRAFFIC = (252, 44, 70)
+
+
 class Trace:
     def __init__(self, path):
         with np.load(path, allow_pickle=False) as data:
@@ -41,6 +44,11 @@ class Trace:
             self.seed = int(data.get('seed', 41))
             self.goals = np.asarray(data.get('goals', [])).reshape(-1, 4)
             self.support = data.get('support')
+            self.hard = bool(data.get('hard', False))
+            if self.hard:
+                self.mover = data['mover']
+                self.wait = data['wait'].astype(bool, copy=False)
+                self.traffic = data['traffic'].astype(bool, copy=False)
             if not np.isclose(float(data.get('dt', 1/HZ)), 1/HZ):
                 raise ValueError('Expected 50 Hz pose records')
         n, k = len(self.q), len(self.scan_ticks)
@@ -53,6 +61,9 @@ class Trace:
                 np.any((self.coverage < 0) | (self.coverage > 1)) or
                 any(a.shape != (k, *SHAPE) for a in (self.height, self.wall, self.roof))):
             raise ValueError('Inconsistent scan timestamps, coverage or map dimensions')
+        if self.hard and (self.mover.shape != (n, 3) or self.traffic.shape != (k, *SHAPE) or
+                          self.wait.shape != (n,) or not np.isfinite(self.mover).all()):
+            raise ValueError('Inconsistent carrier pose, yield state or traffic scan dimensions')
         self.wall = self.wall.astype(bool, copy=False)
         self.roof = self.roof.astype(bool, copy=False)
         self.last = n - 1
@@ -67,6 +78,15 @@ class Trace:
                               & (self.q[:, 1] >= 5.2) & (self.q[:, 1] < 6.07))
         if under.size and under[0] > self.exit and self.q[under[0], 1] > self.q[under[-1], 1]:
             self.gate = (max(self.exit, int(under[0])-85), min(self.last, int(under[-1])+85))
+        self.crossing_end = self.exit
+        if self.hard:
+            # One crossing on the upper landing. Keep the approach, short
+            # rechecks and resumption at 1x. Never replay a pause synthetically.
+            delayed = np.flatnonzero(self.wait)
+            if len(delayed):
+                self.crossing_end = max(self.exit, min(int(delayed[-1])+100,
+                                                       self.exit+13*HZ, self.gate[0]))
+            self.wait_seconds = np.cumsum(self.wait)/HZ
         self.middle = self.crossing(EDGE + (STEPS/2 - .60)*TREAD)
         self.focus = np.stack([smooth(x, 14) for x in self.q[:, :3].T], axis=1)
         self.wide = np.stack([smooth(x, 42) for x in self.q[:, :3].T], axis=1)
@@ -93,11 +113,12 @@ class Trace:
         approach = max(2, 2*round(start/(4*HZ)))
         if approach == 2:
             start = 0
-        segments = [(0, start, approach), (start, self.exit, 2)]
-        budget = max(14, 39-(self.exit-start)/HZ-start/(approach*FPS))
+        split = self.crossing_end
+        segments = [(0, start, approach), (start, split, 2)]
+        budget = max(14, 39-(split-start)/HZ-start/(approach*FPS))
         lo, hi = self.gate
-        stride = max(2, round((self.last-self.exit-(hi-lo))/(FPS*max(10., budget-(hi-lo)/HZ))))
-        segments.extend([(self.exit, lo, stride), (lo, hi, 2), (hi, self.last, stride)])
+        stride = max(2, round((self.last-split-(hi-lo))/(FPS*max(10., budget-(hi-lo)/HZ))))
+        segments.extend([(split, lo, stride), (lo, hi, 2), (hi, self.last, stride)])
         for lo, hi, step in segments:
             for tick in range(lo, hi, step):
                 yield tick, step / 2
@@ -118,8 +139,8 @@ def graph(z, floor, split, end):
     return graphs
 
 
-def visual_model(riser, seed=41):
-    model = build(visual=True, riser=riser, seed=seed)
+def visual_model(riser, seed=41, hard=False):
+    model = build(visual=True, riser=riser, seed=seed, hard=hard)
     palette = model.geom_rgba.copy()
     studio(model)
     model.geom_rgba[:] = palette
@@ -137,8 +158,20 @@ def visual_model(riser, seed=41):
 
 def shot(r, m, d, opt, tr, tick, final=False):
     d.qpos[:] = tr.q[tick]
+    if tr.hard:
+        d.mocap_pos[0] = tr.mover[tick]
     mj.mj_forward(m, d)
     gate = tr.gate[0] <= tick < tr.gate[1]
+    encounter = tr.exit <= tick < tr.crossing_end
+    if tr.hard:
+        # In the chase view the suspended clusters would eclipse the Go2.
+        # Fade only those between the viewing direction and the subject.
+        ids = m.geom_group == 1
+        m.geom_rgba[ids, 3] = 1.
+        if not (final or gate or encounter) and tick >= tr.exit:
+            target = tr.wide[tick, :2] - [0., .36]
+            distance = np.linalg.norm(m.geom_pos[ids, :2]-target, axis=1)
+            m.geom_rgba[ids, 3] = np.clip((distance-.94)/.62, .075, 1.)
     if final:
         cam = camera((WIDTH/2, HEIGHT/2, .53), 85., -55., 29., True)
         radius = 12.
@@ -146,6 +179,10 @@ def shot(r, m, d, opt, tr, tick, final=False):
         x, y, _ = tr.focus[tick]
         cam = camera((x, y-.03, .245), 0., -2.8, 1.58)
         radius = 3.1
+    elif encounter:
+        # Fixed sightline down the crossing. The car drives across the shot.
+        cam = camera((8.08, 2.15, tr.riser*STEPS+.265), 96., -14., 3.60)
+        radius = 4.5
     elif tick < tr.exit:
         # A side camera moving behind the near guard wall. Its near plane
         # keeps the foreground out of the shot without changing any geoms.
@@ -155,17 +192,29 @@ def shot(r, m, d, opt, tr, tick, final=False):
         cam = camera(tr.wide[tick]+[0., .12, -.065], 90., -61., 5.75)
         radius = 6.8
     m.vis.map.znear = (.89 if tick < tr.exit and not final else .045) / m.stat.extent
+    if encounter:
+        m.vis.map.znear = 1.42/m.stat.extent
+    elif gate and tr.hard:
+        m.vis.map.znear = .81/m.stat.extent
     m.vis.map.shadowclip = radius/m.stat.extent
     m.vis.map.fogstart = 7. / m.stat.extent if not final else 4.
     m.vis.map.fogend = 16. / m.stat.extent if not final else 8.
     # The gate shot is a labelled cutaway. Hide the near jamb for this shot
     # alone. The orange lintel, its underside and the far jamb remain visible.
     m.geom('gate_left').rgba[3] = float(not gate)
+    if tr.hard:
+        m.geom('south').rgba[3] = float(not encounter)
     r.update_scene(d, cam, scene_option=opt)
     if final:
         for eye in r.scene.camera:
             eye.frustum_bottom, eye.frustum_top = -5.85, 5.85
-    if gate:
+    if encounter:
+        r.scene.lights[0].ambient[:] = [.57, .64, .73]
+        illuminate(r, cam, 6., [-.38, .66, -1.], [.62, .50, .37])
+    elif tr.hard and tick >= tr.crossing_end and not (final or gate):
+        r.scene.lights[0].ambient[:] = [.55, .61, .71]
+        illuminate(r, cam, radius*1.25, [-.38, .66, -1.], [.64, .55, .42])
+    elif gate:
         r.scene.lights[0].ambient[:] = [.55, .58, .68]
         illuminate(r, cam, radius*1.25, [.44, .63, -1.], [.66, .60, .45])
     else:
@@ -199,6 +248,10 @@ def raster(tr, idx):
         pixels[mask] = palette(z[mask]/(STEPS*tr.riser))
         pixels[tr.wall[idx]] = WALL
         pixels[tr.roof[idx]] = ROOF
+        if tr.hard:
+            # The display intentionally uses the latest measured hits only,
+            # never a ground-truth cart footprint or persistence across scans.
+            pixels[tr.traffic[idx]] = TRAFFIC
     im = Image.fromarray(pixels[::-1]).resize(MAP, Image.Resampling.NEAREST)
     draw = ImageDraw.Draw(im, 'RGBA')
     # 1 m drafting grid. Width and height need not be integer metres.
@@ -206,6 +259,14 @@ def raster(tr, idx):
         draw.line((x, 0, x, MAP[1]), (198, 230, 246, 23))
     for y in range(MAP[1], 0, -round(MAP[1]/HEIGHT)):
         draw.line((0, y, MAP[0], y), (198, 230, 246, 23))
+    if tr.hard and idx >= 0 and tr.traffic[idx].any():
+        # Thin sighting ring centered on the observed cluster to keep it
+        # legible at video scale. It marks a detection, not an occupied area.
+        rows, cols = np.nonzero(tr.traffic[idx])
+        x = (cols.min()+cols.max()+1)*MAP[0]/(2*SHAPE[1])
+        y = MAP[1]-(rows.min()+rows.max()+1)*MAP[1]/(2*SHAPE[0])
+        radius = 7+np.hypot(np.ptp(rows)+1, np.ptp(cols)+1)*MAP[0]/(2*SHAPE[1])
+        draw.ellipse((x-radius, y-radius, x+radius, y+radius), outline=TRAFFIC, width=2)
     return im
 
 
@@ -235,7 +296,7 @@ def backdrop(tr):
     dr = ImageDraw.Draw(out)
     text(dr, X0, 53, 'Go2', 41, MINT, bold=True)
     dr.line((164, 34, 164, 71), '#4c6977', 2)
-    text(dr, 196, 53, '阶梯通行与激光建图', 34, WHITE, bold=True)
+    text(dr, 196, 53, '动态避障与激光建图' if tr.hard else '阶梯通行与激光建图', 34, WHITE, bold=True)
     text(dr, 617, 55, 'MuJoCo 物理仿真', 23, SUB)
     text(dr, 1516, 54, '仿真时间', 21, SUB)
     dr.line((X0, 95, W-X0, 95), RULE, 2)
@@ -248,8 +309,11 @@ def backdrop(tr):
     text(dr, 1486, 740, f'{100*tr.riser*STEPS:g} cm', 20, WHITE)
     dr.line((1719, 735, 1719, 745, 1819, 745, 1819, 735), WHITE, 2)
     text(dr, 1872, 740, '2 m', 18, WHITE, 'rm')
-    for x, color, label in ((X1, UNSEEN, '未观测'), (1312, WALL, '墙体与碎块'),
-                            (1512, ROOF, '上方障碍')):
+    legend = ((X1, UNSEEN, '未观测'), (1312, WALL, '墙体与碎块'), (1512, ROOF, '上方障碍'))
+    if tr.hard:
+        legend = ((X1, UNSEEN, '未观测'), (1277, WALL, '墙体与碎块'),
+                  (1439, ROOF, '上方障碍'), (1581, TRAFFIC, '动态障碍'))
+    for x, color, label in legend:
         dr.rectangle((x, 777, x+15, 792), color, outline=SUB if color==UNSEEN else None)
         text(dr, x+28, 784, label, 20, SUB)
     rule(dr, 1719, 784, GOLD, '行走轨迹')
@@ -312,6 +376,10 @@ def compose(bg, view, tile, tr, tick, idx, speed):
         phase, detail = '场景全览', '扫描结束时的地图与轨迹'
     elif tr.gate[0] <= tick < tr.gate[1]:
         phase, detail = '低姿穿行', '侧视剖面     /     梁下净高 35.4 cm'
+    elif tr.exit <= tick < tr.crossing_end:
+        phase = '停车让行' if tr.wait[tick] else '恢复行进' if tr.wait_seconds[tick] > 0 else '接近交叉口'
+        scan_label = '红圈标记本次扫描命中的小车' if idx >= 0 and tr.traffic[idx].any() else '本次扫描未命中小车'
+        detail = f'侧视剖面     /     累计让行 {tr.wait_seconds[tick]:.2f} s     /     {scan_label}'
     elif tick >= tr.exit:
         goal = tr.target(tick)
         if goal is None:
@@ -319,13 +387,18 @@ def compose(bg, view, tile, tr, tick, idx, speed):
         else:
             phase = '自主返航' if goal[3] else '前沿探索'
             detail = '白色菱形为当前目标点'
+            if tr.hard:
+                detail += '     /     近处顶障半透明'
     else:
         phase = '接近楼梯' if tick < tr.entry else '攀登楼梯'
         if tr.support is not None and tick >= tr.entry:
             touched = tr.support[:tick+1].any(axis=(0,2)).sum()
             phase += f'    已踏上 {touched} / {STEPS} 级'
         detail = f'{STEPS} 级台阶     /     每级高 {100*tr.riser:g} cm     /     踏面深 {100*TREAD:g} cm'
-    text(dr, X0, 129, phase, 26, WHITE, bold=True)
+    waiting = tr.hard and tr.wait[tick]
+    if waiting and not final:
+        phase = '停车让行'
+    text(dr, X0, 129, phase, 26, '#ff8590' if waiting else WHITE, bold=True)
     text(dr, X0+VIEW[0], 130, detail, 20, SUB, 'rm')
     stamp = '定格' if final else '原速' if speed == 1 else f'{speed:g} ×'
     text(dr, 1462, 54, stamp, 26, MINT, 'rm', True)
@@ -337,7 +410,7 @@ def compose(bg, view, tile, tr, tick, idx, speed):
 def movie(trace, out, stills=False):
     tr = Trace(trace)
     out.mkdir(parents=True, exist_ok=True)
-    m = visual_model(tr.riser, tr.seed)
+    m = visual_model(tr.riser, tr.seed, tr.hard)
     d, opt = mj.MjData(m), mj.MjvOption()
     opt.geomgroup[:] = [1, 1, 1, 0, 1, 1]
     bg = backdrop(tr)
@@ -346,12 +419,27 @@ def movie(trace, out, stills=False):
                tr.last: 'overview'}
     if tr.gate[0] < tr.gate[1]:
         targets[sum(tr.gate)//2] = 'gate'
+    if tr.hard:
+        # The standalone perspective uses all opaque geometry, including roofs.
+        tick = tr.last
+        if np.any(tr.wait):
+            waiting = np.flatnonzero(tr.wait)
+            delta = tr.mover[waiting, :2]-tr.q[waiting, :2]
+            tick = int(waiting[np.argmin(np.linalg.norm(delta, axis=1))])
+            targets[tick] = 'yield'
+        d.qpos[:] = tr.q[tick]
+        d.mocap_pos[0] = tr.mover[tick]
+        still(m, d, opt, camera((WIDTH/2, HEIGHT/2, .02), 70., -39., 24.5),
+              out/'scene.png', 15.)
+        m.vis.quality.offsamples = 4
+        m.vis.global_.offwidth, m.vis.global_.offheight = VIEW
     shots = {min(sequence, key=lambda item: abs(item[0]-t))[0]: tag for t, tag in targets.items()}
     path = out/'terrace.mp4'
     tmp = out/'terrace.tmp.mp4'
     cmd = ['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24',
            '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-', '-an', '-c:v', 'libx264', '-threads', '4',
-           '-pix_fmt', 'yuv420p', '-preset', 'veryfast', '-crf', '15', '-movflags', '+faststart', str(tmp)]
+           '-pix_fmt', 'yuv420p', '-preset', 'veryfast', '-crf', '21' if tr.hard else '15',
+           *(['-maxrate', '1750k', '-bufsize', '2800k'] if tr.hard else []), '-movflags', '+faststart', str(tmp)]
     hold = 3*FPS
     count, cached = 0, None
     with mj.Renderer(m, VIEW[1], VIEW[0], max_geom=m.ngeom+128) as r:
@@ -386,6 +474,9 @@ def movie(trace, out, stills=False):
                     coverage=float(tr.coverage[-1]), riser_m=tr.riser,
                     shots=shots, speed_segments=[dict(tick=t, speed=s) for i,(t,s) in enumerate(sequence)
                                                if not i or s != sequence[i-1][1]])
+        if tr.hard:
+            info.update(hard=True, wait_s=float(tr.wait_seconds[-1]), traffic_scans=int(
+                tr.traffic.any(axis=(1, 2)).sum()))
         (out/'movie.json').write_text(json.dumps(info, indent=2)+'\n')
         print(path, info, flush=True)
 
