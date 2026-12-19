@@ -1,0 +1,14 @@
+{
+  "stair": 152,
+  "platform": 10,
+  "perlin": 173,
+  "ramp": 37,
+  "box": 27,
+  "floor": 1,
+  "seed": 31050,
+  "boxes": 773,
+  "overhangs": 3120,
+  "fields": 210,
+  "source": "7be9d9a6ebbed7dc669486426184a4694bfd0bb6",
+  "variants": 11425
+}

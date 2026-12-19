@@ -1,0 +1,35 @@
+{
+  "iteration": 0,
+  "scene": 8,
+  "n": 96,
+  "reached": 75,
+  "success": 0.78125,
+  "mean_progress": 0.8763778805732727,
+  "roof_hits": 1,
+  "falls": 20,
+  "travel_m": 2.6256468296051025,
+  "speed_mae": 0.09921251962128125,
+  "yaw_mae": 0.12402408235087697,
+  "tilt_rms_deg": 6.618671407191333,
+  "peak_tilt_deg": 43.51004671121958,
+  "by_level": {
+    "0": {
+      "n": 32,
+      "reached": 32,
+      "roof_hits": 0,
+      "falls": 0
+    },
+    "1": {
+      "n": 32,
+      "reached": 30,
+      "roof_hits": 1,
+      "falls": 1
+    },
+    "2": {
+      "n": 32,
+      "reached": 13,
+      "roof_hits": 0,
+      "falls": 19
+    }
+  }
+}
