@@ -1,5 +1,7 @@
 # 连续上楼与双层空间建图
 
+新增[高难度场景、横穿车辆与独立验证](hard.md)。下文保留普通场景，便于比较场地和实验设置。
+
 [观看同步视频](../../results/yaoqi/terrace/terrace.mp4) · [交互式三维点云](../../results/yaoqi/terrace/index.html) · [下载 PLY](../../results/yaoqi/terrace/cloud.ply) · [10 厘米高程地图](../../results/yaoqi/terrace/map.npz)
 
 ![仿真场地、地面观测结果和实际轨迹](../../results/yaoqi/terrace/overview.png)

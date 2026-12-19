@@ -1,5 +1,15 @@
 # Go2 四足机器人运动控制与自主探索
 
+## 高难度受限空间中的动态避障和三维建图
+
+[观看 42 秒同步视频](https://github.com/23333QAQ/go2-terrain-control/blob/terrace-media/results/yaoqi/terrace/hard/guarded/terrace.mp4) · [下载离线三维回放](https://github.com/23333QAQ/go2-terrain-control/blob/terrace-media/results/yaoqi/terrace/hard/guarded/index.html?raw=true) · [全景](https://raw.githubusercontent.com/23333QAQ/go2-terrain-control/terrace-media/results/yaoqi/terrace/hard/guarded/scene.png) · [80 次验证](https://raw.githubusercontent.com/23333QAQ/go2-terrain-control/terrace-media/results/yaoqi/terrace/hard/validation/comparison.png) · [方法、限制与复现](exploration/terrace/hard.md)
+
+沿用 [ETH 论文图 3](https://arxiv.org/html/2403.00187v1) 的地形拼接和悬空障碍设计，把本项目训练图中的模块重新组合到 14.4 × 10.8 米场地。Go2 连续踏上六级 9 厘米台阶，在上平台让行横穿的搬运车，再绕过错位挡墙、沿坡道下行、穿过低梁并返航。演示采用冻结的微调 PPO 和额外的减速、净空保护。使用仿真位姿和理想类别标签融合激光扫描。
+
+![搬运车横穿时的机器人与已观测地图](https://raw.githubusercontent.com/23333QAQ/go2-terrain-control/terrace-media/results/yaoqi/terrace/hard/guarded/yield.png)
+
+本地演示从空地图开始，最终观测到 97.82% 的参考地面格。另做 20 组配对验证，保护版平均覆盖率为 94.64%，返航 17 次。原微调控制器返航 15 次，规则下蹲组返航 18 次。[逐次数据](results/yaoqi/terrace/hard/validation/trials.csv)包含所有失败。较大的视频、点云和轨迹放在 [terrace-media 分支](https://github.com/23333QAQ/go2-terrain-control/tree/terrace-media/results/yaoqi/terrace/hard)。
+
 ## 连续上楼与双层场地激光建图
 
 [观看 43 秒同步视频](results/yaoqi/terrace/terrace.mp4) · [下载离线三维点云回放](results/yaoqi/terrace/index.html) · [场景与最终地图](results/yaoqi/terrace/overview.png) · [对照结果](results/yaoqi/terrace/summary.png) · [复现说明](exploration/terrace/README.md)
