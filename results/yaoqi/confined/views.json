@@ -1,0 +1,10 @@
+{
+  "seed": 301,
+  "width_m": 40.0,
+  "height_m": 30.0,
+  "close_s": 8.24,
+  "mode": "adaptive",
+  "start_s": 1.24,
+  "end_exclusive_s": 15.24,
+  "fps": 25
+}
