@@ -1,4 +1,14 @@
-# Go2 在凸台地形上的摆动足轨迹与关节限位
+# Go2 四足机器人运动控制与自主探索
+
+## 震后楼层探索与激光建图
+
+在 40 × 30 米、13 个房间的 MuJoCo 仿真中，Go2 靠 12 个关节的力矩控制行走和转向。机器狗从空白地图开始，根据局部扫描发现门洞，选择尚未探索的方向，再沿已知通路返回起点。实验使用仿真位姿，地面平坦，障碍物需要绕行。
+
+[文献与四组基线](exploration/literature.md) · [代码与复现](exploration/README.md) · [离线交互回放，下载后打开](results/exploration/index.html) · [原速行走](results/exploration/walkthrough.mp4) · [同步对比视频](results/exploration/comparison.mp4)
+
+![五组门洞布局上的覆盖曲线](results/exploration/benchmark.png)
+
+## Go2 在凸台地形上的摆动足轨迹与关节限位
 
 在同一段 8 cm 凸台上，Go2 的落脚点和关节增益保持不变，只调整抬脚轨迹，就能观察到两种不同的通行结果。这个 MuJoCo 实验用单腿解析逆运动学、支撑力分配和关节 PD 控制，分析足端为什么会在落地前碰到台阶边缘。
 

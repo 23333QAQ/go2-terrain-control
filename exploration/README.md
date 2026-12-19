@@ -38,3 +38,23 @@ python -m exploration.run --mode all --seeds 101 102 103 104 105 --budget 1200 -
 - [FAST-LIO](https://github.com/hku-mars/FAST_LIO) 提供三维激光惯性里程计，[Elevation Mapping CuPy](https://github.com/leggedrobotics/elevation_mapping_cupy) 可供研究起伏地面的高程建图。
 
 这些项目用于技术路线调研，运行本实验无需安装它们。
+
+## 查看与复现回放
+
+![楼层俯视图](../results/exploration/scene.png)
+
+[文献和四组对照](literature.md) 汇总了选择基线的依据、配对结果和局限性。下载 [index.html](../results/exploration/index.html) 到本地即可离线拖动回放。示例使用预先选定的 101 号地图，图中分数与五图均值不同。
+
+![第 600 秒四种方法的地图与轨迹](../results/exploration/comparison.png)
+
+完成上方五种布局的试验后，用下面的命令重新生成统计、互动页面、俯视图、对照视频和 20 秒原速运动片段。渲染需要 FFmpeg、中文字体和 MuJoCo 渲染环境。无显示器的 Linux 可在安装 OSMesa 后设置环境变量 MUJOCO_GL=osmesa。原速片段重新执行保存的速度指令并核对每次扫描时刻的机身和关节位姿，请在产生原始试验的平台执行。
+
+```sh
+python -m exploration.summarize --out runs/benchmark
+python -m exploration.dashboard --out runs/benchmark --seed 101
+python -m exploration.overview --out runs/benchmark --seed 101
+python -m exploration.movie --out runs/benchmark --seed 101
+python -m exploration.walkthrough --out runs/benchmark --seed 101
+```
+
+[示例地图](../results/exploration/101/gain/map.pgm) 和 [地图参数](../results/exploration/101/gain/map.yaml) 需放在同一目录。原始传感器记录可按以上命令在各自的实验目录重新生成。
