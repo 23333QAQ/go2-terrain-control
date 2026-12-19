@@ -1,0 +1,124 @@
+{
+  "flat": {
+    "high": {
+      "n": 10,
+      "success": 10
+    },
+    "low": {
+      "n": 10,
+      "success": 10
+    },
+    "rule": {
+      "n": 10,
+      "success": 10
+    },
+    "learned": {
+      "n": 10,
+      "success": 10
+    },
+    "guarded": {
+      "n": 10,
+      "success": 10
+    },
+    "legacy": {
+      "n": 10,
+      "success": 10
+    }
+  },
+  "stairs": {
+    "high": {
+      "n": 30,
+      "success": 30
+    },
+    "low": {
+      "n": 30,
+      "body_contact": 10,
+      "fall": 2,
+      "success": 6,
+      "timeout": 12
+    },
+    "rule": {
+      "n": 30,
+      "success": 30
+    },
+    "learned": {
+      "n": 30,
+      "fall": 2,
+      "success": 26,
+      "timeout": 2
+    },
+    "guarded": {
+      "n": 30,
+      "fall": 2,
+      "success": 26,
+      "timeout": 2
+    },
+    "legacy": {
+      "n": 30,
+      "success": 30
+    }
+  },
+  "beam": {
+    "high": {
+      "n": 30,
+      "roof_contact": 21,
+      "success": 9
+    },
+    "low": {
+      "n": 30,
+      "success": 30
+    },
+    "rule": {
+      "n": 30,
+      "success": 30
+    },
+    "learned": {
+      "n": 30,
+      "success": 30
+    },
+    "guarded": {
+      "n": 30,
+      "success": 30
+    },
+    "legacy": {
+      "n": 30,
+      "success": 30
+    }
+  },
+  "mixed": {
+    "high": {
+      "n": 90,
+      "fall": 1,
+      "roof_contact": 67,
+      "success": 22
+    },
+    "low": {
+      "n": 90,
+      "body_contact": 30,
+      "fall": 7,
+      "success": 15,
+      "timeout": 38
+    },
+    "rule": {
+      "n": 90,
+      "success": 89,
+      "timeout": 1
+    },
+    "learned": {
+      "n": 90,
+      "fall": 6,
+      "success": 74,
+      "timeout": 10
+    },
+    "guarded": {
+      "n": 90,
+      "fall": 9,
+      "success": 74,
+      "timeout": 7
+    },
+    "legacy": {
+      "n": 90,
+      "success": 90
+    }
+  }
+}
