@@ -52,6 +52,19 @@ class RiskTests(unittest.TestCase):
         self.nav.observe(self.grid, self.z, self.pose)
         self.assertFalse(self.nav.risk.any())
 
+    def test_subcell_relief_is_masked_then_changes_the_route(self):
+        span = np.zeros_like(self.z)
+        span[33:47,44:60] = .048
+        self.grid[:,44:60] = UNKNOWN
+        self.nav.observe(self.grid,self.z,self.pose,span)
+        self.assertFalse(self.nav.risk.any())
+        self.grid[:,44:60] = FREE
+        self.nav.observe(self.grid,self.z,self.pose,span)
+        self.nav.plan(0.,self.pose,self.grid)
+        self.assertTrue(self.nav.returning)
+        self.assertGreater(self.nav.risk[40,50],1.)
+        self.assertEqual(self.maximum(self.nav),0.)
+
     def test_return_shortcuts_cannot_undo_detour(self):
         self.z[33:47, 44:60] = .06
         self.plan()

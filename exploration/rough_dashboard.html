@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Go2 | 不平地面上的自主探索</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#10283d;--muted:#526b7e;--line:#dce5e9;--teal:#007958;--amber:#faad3b;--shade:#f1f5f6}
+body{margin:0;background:var(--shade);font:15px/1.6 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+header{background:#10283d;color:#fff}
+.wrap,main{width:min(1450px,95%);margin:auto}
+.wrap,.flex,.tools,nav,.key,.stat,.legend{display:flex;align-items:center;gap:15px;flex-wrap:wrap}
+.wrap,.flex,.stat{justify-content:space-between}
+.wrap{padding:22px 0}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(23px,2.1vw,32px);letter-spacing:.02em;line-height:1.3}
+h2{font-size:20px}
+h3{font-size:18px;font-weight:650}
+header p{color:#bfced9;font-size:14px;margin-top:6px}
+.brand{display:inline-block;color:#66e6bf;font-weight:720;letter-spacing:.06em;margin-right:14px}
+#seed{color:#8eeee0;border:1px solid #476071;border-radius:6px;padding:5px 12px;font-size:13px}
+main{padding:18px 0 30px}
+.panel,.card{background:white;border:1px solid var(--line);border-radius:12px}
+.panel{padding:20px 22px}
+.controls{padding-block:13px}
+button,select{font:inherit;color:inherit;background:#fff;border:1px solid #d2dde1;border-radius:7px;cursor:pointer}
+button{padding:5px 10px;min-height:34px}
+button:hover,select:hover{border-color:var(--teal)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #39bcb0;outline-offset:3px}
+#play{background:var(--teal);color:white;min-width:84px;border-color:var(--teal)}
+select{padding:5px 7px}
+input{accent-color:var(--teal)}
+input[type=range]{width:100%;margin:0;display:block;cursor:pointer}
+nav{flex-wrap:nowrap;gap:10px;font-size:14px}
+.seek{flex:1 1 200px;display:flex;align-items:center;gap:13px}
+#timer{font-weight:700;color:var(--teal);min-width:5em}
+#end{color:var(--muted);white-space:nowrap}
+.tools{color:var(--muted);font-size:13px;gap:10px}
+label{display:flex;align-items:center;gap:3px;cursor:pointer}
+.maps{display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));gap:14px;margin:16px 0 12px}
+.card{overflow:hidden}
+.title{padding:12px 16px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:100%;background:var(--c);margin-right:9px}
+small,.hint,.legend,.key,footer{font-size:13px;color:var(--muted)}
+.title small{display:block;margin-top:3px}
+.phase{border-radius:5px;font-size:12px;padding:2px 8px;color:#076b5b;background:#e3f6ef}
+.phase.ended{background:#eaf0f4;color:#4b6478}
+.phase.back{background:#fff1d8;color:#985612}
+.map{display:block;width:100%;aspect-ratio:4/3;background:#183247}
+.stat{padding:11px 16px;gap:8px;align-items:baseline}
+.stat div:last-child{text-align:right}
+.stat strong{font-size:clamp(21px,2.1vw,29px);line-height:1.25;color:var(--c);display:block}
+.stat b{display:block;font-size:19px;font-weight:600}
+.legend{gap:10px 19px;justify-content:center;margin-bottom:16px}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{height:12px;width:12px;display:inline-block;background:var(--bg);border-radius:2px;border:1px solid #71869755}
+.legend .goal{background:#fff;transform:rotate(45deg);border:2px solid #db7623;width:10px;height:10px}
+.legend .home{border:2px solid #096680;border-radius:50%}
+.legend .arrow{clip-path:polygon(0 0,100% 50%,0 100%,25% 50%);background:#ef921f}
+#curve{display:block;width:100%;height:226px;cursor:crosshair;touch-action:none;margin-top:8px}
+#jump{display:flex;gap:6px;font-size:13px}
+#jump button{padding:3px 9px;min-height:28px}
+.key{gap:8px 15px}
+.results{margin-top:16px}
+.tablewrap{overflow:auto;margin:12px 0}
+table{border-collapse:collapse;min-width:860px;width:100%;white-space:nowrap;text-align:right;font-size:14px}
+th,td{padding:10px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--muted);font-weight:500;background:#f5f8fa}
+td:first-child,th:first-child{text-align:left}
+td:first-child{font-weight:600}
+td button{padding:0;border:none;border-radius:0;min-height:0;color:#006f60;border-bottom:1px dashed #aacbc6}
+footer{padding:17px 4px;line-height:1.85}
+@media(max-width:1050px){
+nav{flex-wrap:wrap}
+.tools{width:100%}
+.title,.stat{padding-inline:10px}
+.title .flex{gap:4px}
+.maps{gap:8px}
+.title small{font-size:12px;min-height:3.2em}
+.stat small{font-size:12px}
+}
+@media(min-width:751px) and (max-width:1060px){.maps.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:750px){
+.maps{grid-template-columns:1fr;gap:14px}
+.wrap{gap:10px;padding-block:16px}
+.panel{padding:13px}
+h2{font-size:18px}
+.seek{order:3;flex-basis:100%}
+.tools{width:auto}
+.title small{min-height:0}
+.stat strong{font-size:25px}
+.legend{justify-content:flex-start}
+}
+#level{background:linear-gradient(90deg,#e4efef,#f6ce7f,#d87540);width:84px;height:11px}
+#layers{display:flex;align-items:center;gap:5px}
+#metric{font-weight:600;font-size:16px;max-width:100%}
+.title small{min-height:3.2em}
+.title .flex{gap:4px}
+.phase.bad{background:#fee7df;color:#a33f20}
+.phase{white-space:nowrap}
+.gait{padding:10px 13px;background:#f4f8fa;font-size:13px;display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.gait b{display:block;font-weight:590;font-size:16px}
+.gait>div:nth-child(even){text-align:right}
+.stat{padding:8px 13px}
+.stat strong{font-size:23px}
+.stat b{font-size:18px}
+.note{font-size:13px;color:var(--muted);margin-bottom:13px}
+#readout{position:fixed;top:0;left:0;background:#10283df5;color:white;pointer-events:none;z-index:3;padding:7px 12px;font-size:13px;border-radius:6px}
+td:first-child,th:first-child{position:sticky;left:0;background:white;box-shadow:1px 0 var(--line)}
+.legend .empty{background:#b6c4ca}
+.map{cursor:crosshair}
+@media(max-width:1220px) and (min-width:751px){
+.maps.four{grid-template-columns:repeat(2,minmax(0,1fr))}
+.title small{min-height:0}
+}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<div><h1><span class="brand">Go2</span>不平地面上的自主探索</h1>
+<p id="area"></p></div>
+<span id="seed"></span>
+</div></header>
+<main>
+<nav class="panel controls" aria-label="回放控制">
+<button id="play">▶ 播放</button>
+<button id="start">回到起点</button>
+<select id="speed" aria-label="播放速度"><option>1×</option><option>5×</option><option>10×</option><option selected>20×</option><option>40×</option><option>80×</option></select>
+<div class="seek"><output id="timer">00:00.0</output><input id="seek" type="range" min="0" step=".2" aria-label="仿真时间"><span id="end"></span></div>
+<div class="tools">
+<label><input id="height" type="checkbox" checked>高程</label>
+<label><input id="path" type="checkbox" checked>轨迹</label>
+<label><input id="goals" type="checkbox" checked>目标</label>
+<label><input id="laser" type="checkbox" checked>激光</label>
+</div>
+</nav>
+<div class="maps" id="maps"></div>
+<div id="readout" hidden></div>
+<div class="legend">
+<span><i style="--bg:#1c364a"></i>未知</span><span id="layers">已测高程 <span id="lo"></span><i id="level"></i><span id="hi"></span></span>
+<span id="empty"><i class="empty"></i>空闲但未测高</span><span id="flat" style="display:none"><i style="--bg:#e4efef"></i>空闲</span>
+<span><i style="--bg:#081823"></i>障碍</span><span><i class="home"></i>起点</span>
+<span><i class="arrow"></i>机器狗朝向</span><span><i class="goal"></i>导航目标</span>
+<span>北向上 · 栅格边长 10 cm</span>
+</div>
+<section class="panel">
+<div class="flex"><select id="metric" aria-label="回放曲线指标">
+<option value="coverage">可达空间覆盖率</option>
+<option value="work">累计机械功绝对值 / kJ</option>
+<option value="rms">机身倾角 RMS / °</option>
+<option value="ppo">PPO 开启帧占比</option>
+</select><div id="key" class="key"></div><div id="jump"></div></div>
+<canvas id="curve" aria-label="各策略覆盖率随仿真时间的变化，点击或拖动曲线区域可同步回放"></canvas>
+<p class="hint">可切换曲线，拖动图表同步回放。机身倾角 RMS 和 PPO 开启帧占比从起点累计至当前帧。提前结束时地图定格，虚线表示沿用末值。</p>
+</section>
+<section class="panel results">
+<div class="flex"><h2>各组终止时的记录</h2><small>点击时间定位到对应帧 · 未达表示结束时仍未达到阈值</small></div>
+<div class="tablewrap">
+<table><thead><tr><th>步态与规划</th><th>覆盖率</th><th>首次达 95%</th><th>累计机械功</th><th>倾角 RMS</th><th>PPO 占比</th><th>起伏地形触足占比</th><th>总里程</th><th>结束时间</th><th>任务状态</th><th>返航误差</th></tr></thead>
+<tbody id="results"></tbody></table>
+</div>
+<p class="note">累计机械功按各关节机械功率绝对值随时间积分后求和，不代表电池耗电量。各组行走距离和结束时间可能不同，比较时请同时查看覆盖率和总里程。起伏地形触足占比指至少一只脚接触起伏地面的控制周期占全部控制周期的比例。</p>
+<p class="hint" id="explanation"></p>
+</section>
+<footer>
+<p>将光标移到地图上可读取该帧的格点高程。地面高程取自静态仿真场景，只在当前已测为空闲的区域显示，障碍和未知区域不显示高程。水平二维激光用于占据建图，地面测高单独提供。</p>
+<p>“原 PPO”使用之前的直行模型，其余 PPO 组使用同一份转向微调权重。所有 PPO 组共用显式转向和足端脱困控制。当前帧的 PPO 标签表示策略是否开启。</p>
+<p>曲线采用每 0.2 秒的回放采样，表格采用各次仿真的汇总指标，统计频率可能不同。结果仅对应本图，仿真直接提供位姿，未模拟定位漂移或松动碎石。</p>
+</footer>
+</main>
+<script type="application/json" id="data">__GO2_DATA__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const trials=JSON.parse($('data').textContent);
+const methods={
+ frozen:['原 PPO · 联合选点','沿用原直行策略权重，加上显式转向与脱困控制。','#3164ab'],
+ frozen_risk:['原 PPO · 风险选点','原直行策略权重配合地形风险规划。','#3e5b90'],
+ ik_risk:['原步态 · 风险选点','解析逆运动学配合地形风险规划。','#9b55aa'],
+ utility:['PPO · 效用前沿','用指数衰减距离代价为信息增益加权。','#bc3b51'],
+ seam:['PPO · 板缝风险','额外根据每格内部的高差增加绕行代价。','#8353ac'],
+ ik:['原步态 · 联合选点','解析逆运动学，关闭 PPO 关节修正。','#aa5500'],
+ nearest:['PPO · 最近前沿','以安全通路的行走距离选择最近的前沿。','#3164ab'],
+ gain:['PPO · 联合选点','权衡预期可见面积、距离和转向代价。','#8051ae'],
+ risk:['PPO · 风险选点','联合选点时进一步考虑已测地面起伏。','#00775c']
+};
+const labels=trials.map(r=>methods[r.scores.mode][0]);
+const desc=trials.map(r=>methods[r.scores.mode][1]);
+const color=trials.map(r=>methods[r.scores.mode][2]);
+const status={stop_drift:'停车偏移',budget:'到达时限',returned:'已返航',fall:'跌倒',no_safe_start:'起点受阻',no_safe_return:'无返航路径',route_timeout:'行进超时'};
+if(trials.length===4){
+ $('maps').classList.add('four');
+ $('maps').style.setProperty('--cols',4);
+}
+const low=Math.min(0,...trials.map(r=>r.low)),high=Math.max(0,...trials.map(r=>r.high));
+$('lo').textContent=(low/10).toFixed(1)+' cm';
+$('hi').textContent=(high/10).toFixed(1)+' cm';
+const cm=mm=>(mm/10).toFixed(1)+' cm';
+const ppoState=on=>on?'PPO 开启':'PPO 关闭';
+const kJ=joules=>(joules/1000).toFixed(2)+' kJ';
+const angle=deg=>deg.toFixed(2)+'°';
+const S=trials[0].scores, budget=S.budget_s;
+const fmt=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0');
+const pct=v=>v===1?'100%':v>.9999?'>99.99%':(100*v).toFixed(2)+'%';
+const jump=t=>t==null?'未达':'<button data-time="'+t+'">'+t.toFixed(1)+' s</button>';
+$('area').textContent=S.width_m+' × '+S.height_m+' m · 最高 '+(S.scale*7).toFixed(1)+' cm · 13 个房间 · 仿真位姿 + 二维激光雷达 + 地面测高 · '+trials.length+' 组策略同步回放';
+$('seed').textContent='地图种子 '+S.seed+'　/　时限 '+budget+' s';
+$('explanation').textContent='覆盖率按离线评分计算。把机器人近似为半径 0.46 m 的圆盘，从起点连通且满足净空要求的 '+S.reachable_cells.toLocaleString('zh-CN')+' 个栅格中，正确识别为空闲的比例即为可达空间覆盖率。机器狗无须逐格踏足。';
+$('seek').max=budget;
+$('end').textContent=fmt(budget);
+const bytes=b64=>Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+for(const [i,r] of trials.entries()){
+ const s=r.scores;
+ const el=document.createElement('article');
+ el.className='card';
+ el.style.setProperty('--c',color[i]);
+ const title='<span class="dot" style="--c:'+color[i]+'"></span>'+labels[i];
+ el.innerHTML='<div class="title"><div class="flex"><h3>'+title+'</h3><span class="phase"></span></div><small>'+desc[i]+'</small></div>'+
+ '<canvas class="map" aria-label="'+labels[i]+'的实时栅格地图"></canvas><div class="stat"><div><small>可达空间覆盖率</small><strong></strong></div><div><small>已行走</small><b></b></div></div>'+
+ '<div class="gait"><div><small>累计机械功</small><b class="work"></b></div><div><small>机身倾角 RMS</small><b class="tilt"></b></div>'+
+ '<div><small>当前 / 末帧状态</small><b class="active"></b></div><div><small>PPO 开启帧占比</small><b class="fraction"></b></div></div>';
+ $('maps').appendChild(el);
+ $('key').insertAdjacentHTML('beforeend','<span>'+title+'</span>');
+ const cells=[title,pct(s.reachable_coverage),jump(s.first_95_s),kJ(s.work_j),angle(s.tilt_rms_deg),pct(s.ppo_fraction),pct(s.rough_fraction),
+ s.travel_m.toFixed(1)+' m',jump(s.elapsed_s),status[s.status]||'已终止',s.status==='returned'?s.home_error_m.toFixed(3)+' m':'—'];
+ $('results').insertAdjacentHTML('beforeend','<tr>'+cells.map(c=>'<td>'+c+'</td>').join('')+'</tr>');
+ r.card=el;
+ r.canvas=el.querySelector('canvas');
+ r.canvas.width=r.cols*2;r.canvas.height=r.rows*2;
+ r.layer=document.createElement('canvas');
+ r.layer.width=r.cols;r.layer.height=r.rows;
+ r.pixels=r.layer.getContext('2d').createImageData(r.cols,r.rows);
+ r.edits=bytes(r.edits);r.rays=bytes(r.rays);
+ r.height=new DataView(bytes(r.elevation).buffer);
+ r.grid=new Uint8Array(r.cols*r.rows);
+ let sum=0,count=0;
+ r.frames.forEach((f,k)=>{
+  sum+=(f[11]/100)**2;count+=f[12];
+  f.push(Math.sqrt(sum/(k+1)),count/(k+1));
+ });
+ r.offset=-1;r.frame=-1;
+ r.canvas.onpointermove=e=>{
+  const rect=r.canvas.getBoundingClientRect();
+  const x=Math.floor((e.clientX-rect.left)*r.cols/rect.width);
+  const y=r.rows-1-Math.floor((e.clientY-rect.top)*r.rows/rect.height);
+  if(x<0||y<0||x>=r.cols||y>=r.rows)return;
+  const j=y*r.cols+x,h=r.height.getInt16(j*2,true);
+  const label=r.grid[j]===1?(h===-32768?'未测高':'高程 '+cm(h)):['未知','','障碍'][r.grid[j]];
+  const tip=$('readout');
+  tip.textContent=((x+.5)*s.width_m/r.cols).toFixed(2)+' m, '+((y+.5)*s.height_m/r.rows).toFixed(2)+' m · '+label;
+  tip.hidden=false;
+  tip.style.left=Math.min(window.innerWidth-tip.offsetWidth-10,e.clientX+12)+'px';
+  tip.style.top=Math.max(0,e.clientY-tip.offsetHeight-10)+'px';
+ };
+ r.canvas.onpointerleave=()=>{$('readout').hidden=true};
+}
+const palette=[[28,54,74],[228,239,239],[8,24,35]];
+const ramp=Array.from({length:257},(_,k)=>{
+ const stops=[[228,239,239],[246,206,127],[216,117,64]],a=k<128?0:1,u=k/128-a;
+ return stops[a].map((v,i)=>Math.round(v+(stops[a+1][i]-v)*u));
+});
+function updateMap(r,stop){
+ const pixel=r.pixels.data;
+ const show=$('height').checked;
+ if(r.offset<0||stop<r.offset||r.show!==show){
+  r.show=show;r.grid.fill(0);
+  for(let i=0;i<pixel.length;i+=4){pixel[i]=28;pixel[i+1]=54;pixel[i+2]=74;pixel[i+3]=255}
+  r.offset=0;
+ }
+ for(let i=r.offset*3;i<stop*3;i+=3){
+  const v=r.edits[i]+(r.edits[i+1]<<8)+(r.edits[i+2]<<16);
+  const j=v>>2,p=((r.rows-1-Math.floor(j/r.cols))*r.cols+j%r.cols)*4;
+  const state=v&3;r.grid[j]=state;
+  let c=palette[state];
+  if(show&&state===1){
+   const h=r.height.getInt16(2*j,true);
+   c=h===-32768?[182,196,202]:ramp[Math.round((h-low)*256/Math.max(1,high-low))];
+  }
+  pixel[p]=c[0];pixel[p+1]=c[1];pixel[p+2]=c[2];
+ }
+ r.offset=stop;
+ r.layer.getContext('2d').putImageData(r.pixels,0,0);
+}
+function mapAt(r,i,t,force){
+ let k=0,top=r.frames.length;
+ while(k+1<top){
+  const mid=(k+top)>>1;
+  if(r.frames[mid][0]<=10*t+1e-6)k=mid;else top=mid;
+ }
+ if(k===r.frame&&!force)return;
+ r.frame=k;
+ const f=r.frames[k],s=r.scores,c=r.canvas.getContext('2d');
+ const scale=r.cols/s.width_m,X=v=>v*scale/100,Y=v=>r.rows-v*scale/100;
+ const x=X(f[1]),y=Y(f[2]),yaw=f[3]/1000,done=k===r.frames.length-1;
+ const phase=r.card.querySelector('.phase');
+ phase.className='phase'+(done?(s.status==='returned'?' ended':' bad'):f[6]?' back':'');
+ phase.textContent=done?status[s.status]||'已终止':f[6]===2?'停车中':f[6]===1?'返航中':'探索中';
+ r.card.querySelector('strong').textContent=pct(f[8]/1e6);
+ r.card.querySelector('b').textContent=(f[7]/100).toFixed(1)+' m';
+ r.card.querySelector('.work').textContent=kJ(f[10]);
+ r.card.querySelector('.tilt').textContent=angle(f[13]);
+ r.card.querySelector('.active').textContent=ppoState(f[12]);
+ r.card.querySelector('.fraction').textContent=pct(f[14]);
+ updateMap(r,f[9]);
+ c.setTransform(2,0,0,2,0,0);c.imageSmoothingEnabled=false;
+ c.drawImage(r.layer,0,0);
+ c.strokeStyle='rgba(121,166,191,.16)';c.lineWidth=.5;
+ c.beginPath();
+ for(let q=5*scale;q<r.cols;q+=5*scale){c.moveTo(q,0);c.lineTo(q,r.rows)}
+ for(let q=5*scale;q<r.rows;q+=5*scale){c.moveTo(0,q);c.lineTo(r.cols,q)}
+ c.stroke();
+ if($('laser').checked&&!done){
+  c.strokeStyle='rgba(12,155,120,.34)';c.lineWidth=.62;c.beginPath();
+  for(let j=0;j<r.beams;j++){
+   const a=yaw+j*2*Math.PI/r.beams,len=r.rays[k*r.beams+j]*scale/40;
+   c.moveTo(x,y);c.lineTo(x+len*Math.cos(a),y-len*Math.sin(a));
+  }
+  c.stroke();
+ }
+ if($('path').checked){
+  c.lineWidth=1.55;c.strokeStyle=color[i];c.lineJoin='round';c.beginPath();
+  for(let j=0;j<=k;j++){
+   const p=r.frames[j];c.lineTo(X(p[1]),Y(p[2]));
+  }
+  c.stroke();
+ }
+ c.beginPath();c.arc(X(r.frames[0][1]),Y(r.frames[0][2]),4.1,0,Math.PI*2);
+ c.lineWidth=1.9;c.strokeStyle='#096680';c.fillStyle='white';c.fill();c.stroke();
+ if($('goals').checked&&!done){
+  c.save();c.translate(X(f[4]),Y(f[5]));c.rotate(Math.PI/4);
+  c.fillStyle='white';c.strokeStyle='#cf6a0a';c.fillRect(-3.3,-3.3,6.6,6.6);c.strokeRect(-3.3,-3.3,6.6,6.6);c.restore();
+ }
+ c.save();c.translate(x,y);c.rotate(-yaw);
+ c.beginPath();c.moveTo(9,0);c.lineTo(-6,-5.4);c.lineTo(-3,0);c.lineTo(-6,5.4);c.closePath();
+ c.lineWidth=1.55;c.strokeStyle='#10283d';c.fillStyle='#ffb340';c.fill();c.stroke();c.restore();
+}
+let t=Math.round(budget*.5),playing=false,last=0,dragging=false;
+const chart=$('curve'),left=55,right=22;
+const metrics={coverage:f=>f[8]/1e6,work:f=>f[10]/1000,rms:f=>f[13],ppo:f=>f[14]};
+const limits={coverage:1,ppo:1,work:1,rms:1};
+for(const type of ['work','rms'])for(const r of trials){
+ for(const f of r.frames)limits[type]=Math.max(limits[type],Math.ceil(metrics[type](f)));
+}
+
+function chartAt(){
+ const w=chart.clientWidth,h=chart.clientHeight,top=13,base=h-32;
+ const dpr=Math.min(2,window.devicePixelRatio||1);
+ if(chart.width!==Math.round(w*dpr)||chart.height!==Math.round(h*dpr)){
+  chart.width=Math.round(w*dpr);chart.height=Math.round(h*dpr);
+ }
+ const type=$('metric').value,value=metrics[type],max=limits[type];
+ const c=chart.getContext('2d'),X=s=>left+s/budget*(w-left-right),Y=p=>base-(base-top)*p/max;
+
+ c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);
+ c.font='12px system-ui';c.fillStyle='#546c80';c.textAlign='right';
+ c.lineWidth=1;c.strokeStyle='#dae6ea';
+ for(let p=0;p<=1;p+=.25){
+  const y=Y(p*max),label=['coverage','ppo'].includes(type)?Math.round(p*100)+'%':String(p*max);
+  c.fillText(label,left-8,y+4);
+  c.beginPath();c.moveTo(left,y);c.lineTo(w-right,y);c.stroke();
+ }
+ c.textAlign='center';
+ const ticks=w<520?4:8;
+ for(let j=0;j<=ticks;j++){
+  const sec=budget*j/ticks;c.fillText(fmt(sec),X(sec),base+21);
+ }
+ trials.forEach((r,i)=>{
+  c.lineWidth=2.25;c.strokeStyle=color[i];c.lineJoin='round';c.beginPath();
+  const step=Math.max(1,Math.floor(r.frames.length/w));
+  for(let j=0;j<r.frames.length;j+=step){
+   const f=r.frames[j];c.lineTo(X(f[0]/10),Y(value(f)));
+  }
+  const p=value(r.frames[r.frames.length-1]),x=X(r.scores.elapsed_s);
+  c.lineTo(x,Y(p));c.stroke();
+  c.setLineDash([4,4]);c.beginPath();c.moveTo(x,Y(p));c.lineTo(w-right,Y(p));c.stroke();c.setLineDash([]);
+ });
+ c.strokeStyle='#536c80';c.lineWidth=1;c.beginPath();c.moveTo(X(t),top-4);c.lineTo(X(t),base);c.stroke();
+ trials.forEach((r,i)=>{
+  c.beginPath();c.arc(X(t),Y(value(r.frames[r.frame])),4,0,Math.PI*2);
+  c.fillStyle=color[i];c.fill();c.lineWidth=1.4;c.strokeStyle='white';c.stroke();
+ });
+}
+function draw(force=false){
+ $('readout').hidden=true;
+ $('layers').style.display=$('empty').style.display=$('height').checked?'flex':'none';
+ $('flat').style.display=$('height').checked?'none':'flex';
+ $('timer').textContent=fmt(t)+'.'+Math.floor(t*10+1e-6)%10;
+ $('seek').value=t;
+ trials.forEach((r,i)=>mapAt(r,i,t,force));
+ chartAt();
+}
+function toggle(on){
+ playing=on;$('play').textContent=playing?'Ⅱ 暂停':'▶ 播放';
+}
+function seek(sec){
+ toggle(false);
+ t=Math.max(0,Math.min(budget,sec));draw();
+}
+function frame(now){
+ if(playing){
+  t=Math.min(budget,t+Math.min(now-last,150)*parseInt($('speed').value,10)/1000);
+  draw();if(t>=budget)toggle(false);
+ }
+ last=now;requestAnimationFrame(frame);
+}
+$('play').onclick=()=>{if(t>=budget)t=0;toggle(!playing)};
+$('seek').oninput=e=>seek(+e.target.value);
+$('start').onclick=()=>seek(0);
+$('metric').onchange=chartAt;
+for(const id of ['laser','path','goals','height'])$(id).onchange=()=>draw(true);
+for(const s of [300,600,900,budget].filter((x,i,a)=>x<=budget&&a.indexOf(x)===i)){
+ $('jump').insertAdjacentHTML('beforeend','<button data-time="'+s+'">'+(s===budget?'最终结果':s+' s')+'</button>');
+}
+document.querySelectorAll('[data-time]').forEach(b=>b.onclick=()=>seek(+b.dataset.time));
+function point(e){seek((e.clientX-chart.getBoundingClientRect().left-left)*budget/(chart.clientWidth-left-right))}
+chart.onpointerdown=e=>{dragging=true;chart.setPointerCapture(e.pointerId);point(e)};
+chart.onpointermove=e=>{if(dragging)point(e)};
+chart.onpointerup=chart.onpointercancel=()=>{dragging=false};
+window.addEventListener('resize',chartAt);
+draw();requestAnimationFrame(frame);
+</script>
+</body></html>

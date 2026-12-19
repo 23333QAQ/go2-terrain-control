@@ -12,7 +12,7 @@ STEP = .06            # 6 cm relief saturates the penalty
 WEIGHT = 5.           # 1 m at maximum risk costs as much as 6 m on flat ground
 
 
-def _relief(z):
+def _relief(z, span=None):
     """Separable min/max over observed samples. Missing neighbours have no vote."""
     def reduce_axis(a, op, axis):
         out = a.copy()
@@ -24,7 +24,13 @@ def _relief(z):
 
     lo = reduce_axis(reduce_axis(z, np.fmin, 0), np.fmin, 1)
     hi = reduce_axis(reduce_axis(z, np.fmax, 0), np.fmax, 1)
-    return np.where(np.isfinite(z), np.minimum(1., (hi - lo) / STEP), 0.)
+    penalty = np.minimum(1., (hi-lo)/STEP)
+    if span is not None:
+        # A gap may be narrower than one cell. Charge a high soft cost
+        # for abrupt changes *inside* a measured cell under the body.
+        fine = reduce_axis(reduce_axis(span, np.fmax, 0), np.fmax, 1)
+        penalty += 6*np.clip((np.nan_to_num(fine)-.012)/.022, 0., 1.)
+    return np.where(np.isfinite(z), penalty, 0.)
 
 
 def _samples(a, b):
@@ -83,7 +89,7 @@ class RiskExplorer(Explorer):
 
     Call observe(grid, heights, pose) before each command. Heights are metres
     in the mapper's cell order, with NaN wherever no observation exists.
-    risk is a [0, 1] relief index, not a probability of falling. Unknown
+    risk is a relief cost, not a probability of falling. Unknown
     terrain has no terrain surcharge. The usual occupancy masks still apply.
     """
 
@@ -93,14 +99,18 @@ class RiskExplorer(Explorer):
         self._z = None
         self._refresh = False
 
-    def observe(self, grid, heights, pose):
+    def observe(self, grid, heights, pose, span=None):
         if heights.shape != grid.shape:
             raise ValueError('Heights and occupancy map must have equal shapes')
         z = np.where((grid == FREE) & np.isfinite(heights), heights, np.nan).astype(
             np.float32, copy=False)
+        # The ground is static. Every observed cell always reveals the
+        # same height and span together, so the update mask is shared.
+        if span is not None:
+            span = np.where(np.isfinite(z), span, np.nan)
         if self._z is None:
             self._z = z
-            self.risk = _relief(z)
+            self.risk = _relief(z, span)
             return
         changed = (z != self._z) & (np.isfinite(z) | np.isfinite(self._z))
         if not changed.any():
@@ -116,7 +126,7 @@ class RiskExplorer(Explorer):
 
         y, sy, cy = bounds(1)
         x, sx, cx = bounds(0)
-        new = _relief(z[sy, sx])[cy, cx]
+        new = _relief(z[sy, sx], None if span is None else span[sy,sx])[cy, cx]
         raised = new - self.risk[y, x] > .1
         self.risk[y, x] = new
         if self.path and raised.any():

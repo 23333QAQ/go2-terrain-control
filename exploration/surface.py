@@ -36,3 +36,10 @@ class Surface:
     def observed(self, grid):
         """Idealized height sensor with the same line-of-sight mask as the laser."""
         return np.where(grid==1,self.centres,np.nan)
+
+    def relief(self, grid):
+        """Range of the 25 vertical samples inside each *measured* 10 cm cell."""
+        if not hasattr(self, '_span'):
+            rows, cols = self.centres.shape
+            self._span = np.ptp(self.z.reshape(rows, 5, cols, 5), axis=(1,3))
+        return np.where(grid==1, self._span, np.nan)

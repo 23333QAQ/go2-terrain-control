@@ -17,7 +17,7 @@ from .run import SCAN_STEPS, assess, pose_of
 from .surface import Surface
 from .walk import DT, Walker
 
-MODES = ('ik', 'ik_risk', 'frozen', 'frozen_risk', 'nearest', 'utility', 'gain', 'risk')
+MODES = ('ik', 'ik_risk', 'frozen', 'frozen_risk', 'nearest', 'utility', 'gain', 'risk', 'seam')
 MAX_TILT = math.radians(40.)
 MIN_HEIGHT = .14
 BRAKE_STEPS = round(.6 / DT)
@@ -60,7 +60,7 @@ def simulate(seed, mode, budget, output, scale=1.):
         walker = PolicyWalker(m, d, height, *world.START, frozen=True)
     else:
         walker = PolicyWalker(m, d, height, *world.START)
-    if mode in ('risk', 'ik_risk','frozen_risk'):
+    if mode in ('risk', 'ik_risk','frozen_risk', 'seam'):
         nav = RiskExplorer(world.START)
     else:
         nav = Explorer(mode if mode in ('nearest','utility') else 'gain', world.START)
@@ -108,7 +108,8 @@ def simulate(seed, mode, budget, output, scale=1.):
             v, w = 0., 0.
             if not done and stop is None:
                 if isinstance(nav, RiskExplorer):
-                    nav.observe(mapper.grid, height.observed(mapper.grid), pose)
+                    nav.observe(mapper.grid, height.observed(mapper.grid), pose,
+                                height.relief(mapper.grid) if mode == "seam" else None)
                 v, w = nav.command(t, pose, mapper.grid, ranges)
                 if nav.issue or nav.finished:
                     v, w = 0., 0.

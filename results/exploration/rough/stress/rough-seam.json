@@ -1,0 +1,30 @@
+{
+  "seed": 224,
+  "mode": "seam",
+  "scale": 1.0,
+  "trial_status": "returned",
+  "end_s": 1327.0,
+  "fps": 25,
+  "preview": false,
+  "clips": [
+    {
+      "kind": "brick",
+      "start_s": 771.2,
+      "end_s": 779.2,
+      "frames": 200
+    },
+    {
+      "kind": "turn",
+      "start_s": 1072.4,
+      "end_s": 1080.4,
+      "frames": 200
+    },
+    {
+      "kind": "slab",
+      "start_s": 1148.6,
+      "end_s": 1156.6,
+      "frames": 200
+    }
+  ],
+  "duration_s": 24.0
+}
