@@ -23,9 +23,10 @@ def pose_of(d):
     return np.array([*d.qpos[:2], math.atan2(2*(w*z+x*y), 1-2*(y*y+z*z))])
 
 
-def assess(folder, seed, mode, mapper, trace, nav, budget, reason, peak, contacts):
+def assess(folder, seed, mode, mapper, trace, nav, budget, reason, peak, contacts, boxes=None):
     """Hold final map constant for early finishers at each common time limit."""
-    boxes = world.obstacles(seed)
+    if boxes is None:
+        boxes = world.obstacles(seed)
     shape = mapper.grid.shape
     mask = reachable_mask(shape, boxes, world.START, RES).ravel()
     score = evaluate(mapper.grid, boxes, world.START, RES)

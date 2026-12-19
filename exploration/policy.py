@@ -10,6 +10,7 @@ from .walk import Walker
 ACTOR = Path(__file__).with_name('go2_actor.npz')
 ADAPTED = ACTOR.with_name('turn_actor.npz')
 NOMINAL = np.tile([0., .85, -1.70], 4)
+STANCE = .281  # Nominal vertical hip-to-foot distance in metres.
 SCALE = np.tile([.29, .45, .45], 4)
 X = np.repeat(np.arange(-1, 4) * .18, 5)
 Y = np.tile(np.arange(-2, 3) * .102, 5)
@@ -31,7 +32,7 @@ class Actor:
         return np.clip(w @ x+b, -1., 1.)
 
 
-def target(phase, stride, turn, lift=.071):
+def target(phase, stride, turn, lift=.071, stance=STANCE):
     """Training template plus the foot velocity induced by the commanded yaw."""
     out = np.empty(12)
     for leg in range(4):
@@ -39,7 +40,7 @@ def target(phase, stride, turn, lift=.071):
         u = (p-.58)/.42
         s = .5-p/.58 if p<.58 else u-math.sin(2*math.pi*u)/(2*math.pi)-.5
         x = (stride-turn*(.15 if leg%2==0 else -.15))*s
-        z = .281 - (lift*math.sin(math.pi*u)**2 if u>0 else 0.)
+        z = stance - (lift*math.sin(math.pi*u)**2 if u>0 else 0.)
         knee = -math.acos(np.clip((x*x+z*z)/(2*.213**2)-1.,-.99,.99))
         out[3*leg] = (.046 if leg%2==0 else -.046) + turn*(.19 if leg<2 else -.19)*s/z
         out[3*leg+1] = math.atan2(-x,z)-knee*.5
@@ -52,6 +53,9 @@ class PolicyWalker(Walker):
     def __init__(self, model, data, height, x=2., y=2., yaw=0., *, frozen=False):
         super().__init__(model,data,x,y,yaw)
         self.height = height
+        self.stance = STANCE
+        self.physics_step = mj.mj_step
+        self.terrain_lift = False
         self.frozen = frozen
         self.actor = Actor(ACTOR if frozen else ADAPTED)
         self.obs = np.empty(80,np.float32)
@@ -106,7 +110,7 @@ class PolicyWalker(Walker):
                 tau = 170*(self.stand-d.qpos[7:]) - 5*d.qvel[6:] + d.qfrc_bias[6:]
                 d.ctrl[:] = np.clip(tau,*m.actuator_ctrlrange.T)
                 self.work += np.abs(d.ctrl * d.qvel[6:]).sum() * m.opt.timestep
-                mj.mj_step(m,d)
+                self.physics_step(m,d)
             return
         a = d.xmat[1]
         yaw = math.atan2(a[3],a[0])
@@ -128,12 +132,17 @@ class PolicyWalker(Walker):
             if self.tick and dx < .105 and da < .22:
                 self.recovery = 50
         lift = .071
+        if self.terrain_lift:
+            # The same 25 height probes seen by the actor. Add swing clearance
+            # for an upcoming step or seam, with less knee travel in a crouch.
+            span = float(np.ptp(self.obs[55:]))/6
+            lift += min(.022, max(0., span-.006), max(0., self.stance-.22))
         if self.recovery:
             lift += .034
             self.recovery -= 1
             self.recovery_ticks += 1
-        goal = target(phase,stride,turn,lift)
-        prev = target((phase+.96)%1.,stride,turn,lift)
+        goal = target(phase,stride,turn,lift,self.stance)
+        prev = target((phase+.96)%1.,stride,turn,lift,self.stance)
         goal += 1.6*(goal-prev)+self.last*SCALE
         goal = np.clip(goal,m.jnt_range[1:,0]+.01,m.jnt_range[1:,1]-.01)
         # During swing a foot pinched between two slabs cannot be pulled
@@ -152,5 +161,5 @@ class PolicyWalker(Walker):
                     tau[j:j+3] = (120 if self.recovery else 95)*self.jac[2,6+j:9+j] - .6*d.qvel[6+j:9+j]
             d.ctrl[:] = np.clip(tau, *m.actuator_ctrlrange.T)
             self.work += np.abs(d.ctrl * d.qvel[6:]).sum() * m.opt.timestep
-            mj.mj_step(m,d)
+            self.physics_step(m,d)
         self.tick += 1

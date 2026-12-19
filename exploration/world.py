@@ -156,11 +156,8 @@ def _decorate(world, rng, kind, bounds, height):
                          rng.choice(palette))
 
 
-def build(seed=42, visual=False, rough=False, xml=False):
-    """Build identical physics for simulation and replay, with optional art.
-
-    rough controls relief height from 0 (flat) to 1 (up to 7 cm).
-    """
+def model_root(visual):
+    """Shared Go2 physics, initial pose and rendering defaults."""
     root = ET.parse(MODEL / 'go2.xml').getroot()
     root.find('compiler').set('meshdir', str(MODEL / 'assets'))
     root.find('option').attrib.update(timestep='.0025', iterations='12', ls_iterations='5')
@@ -194,6 +191,16 @@ def build(seed=42, visual=False, rough=False, xml=False):
                       texrepeat='1 1', texuniform='true', specular='.05')
         floor.set('material', 'slab')
 
+    return root
+
+
+def build(seed=42, visual=False, rough=False, xml=False):
+    """Build identical physics for simulation and replay, with optional art.
+
+    rough controls relief height from 0 (flat) to 1 (up to 7 cm).
+    """
+    root = model_root(visual)
+    world = root.find('worldbody')
     # Independent random streams keep all collision heights identical in replay.
     height_rng, art_rng = (np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(2))
     styles = {'outer': (.85, '.48 .51 .50'), 'wall': (1.10, '.62 .58 .52'),

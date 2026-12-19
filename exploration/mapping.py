@@ -12,14 +12,15 @@ UNKNOWN, FREE, WALL = 0, 1, 2
 ANGLES = np.arange(BEAMS) * (2 * np.pi / BEAMS)
 
 
-def scan(model, data, pose):
+def scan(model, data, pose, *, plane_z=None):
     """Only physical obstacles (geom group 0) return a beam, never the dog."""
     x, y, yaw = pose
     a = ANGLES + yaw
     rays = np.column_stack((np.cos(a), np.sin(a), np.zeros(BEAMS)))
     ranges = np.empty(BEAMS)
     ids = np.empty(BEAMS, np.int32)
-    mj.mj_multiRay(model, data, np.array([x, y, data.qpos[2] + .15]),
+    z = data.qpos[2] + .15 if plane_z is None else plane_z
+    mj.mj_multiRay(model, data, np.array([x, y, z]),
                    rays.ravel(), np.array([1, 0, 0, 0, 0, 0], np.uint8),
                    True, -1, ids, ranges, None, BEAMS, RANGE)
     ranges[(ranges < 0) | (ranges > RANGE)] = RANGE

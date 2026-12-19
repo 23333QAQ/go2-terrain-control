@@ -9,7 +9,7 @@ import mujoco as mj
 import numpy as np
 
 from . import world
-from .mapping import Mapper, scan
+from .mapping import Mapper, RES, scan
 from .planner import Explorer
 from .policy import PolicyWalker
 from .risk import RiskExplorer
@@ -41,33 +41,44 @@ def _contacts(d, groups, feet):
     return wall, rough
 
 
-def simulate(seed, mode, budget, output, scale=1.):
+def simulate(seed, mode, budget, output, scale=1., *, trial=None):
     """Simulate a trial in output/seed/mode. Unit of scale is a height ratio."""
-    if mode not in MODES or budget <= 0 or not 0 <= scale <= 1:
+    if trial is not None and mode != trial.mode:
+        raise ValueError('Mismatched trial mode')
+    if (trial is None and mode not in MODES) or budget <= 0 or not 0 <= scale <= 1:
         raise ValueError("Unknown mode, nonpositive budget or scale outside [0, 1]")
     folder = Path(output) / str(seed) / mode
     folder.mkdir(parents=True, exist_ok=True)
     if (folder / 'metrics.json').exists():
         raise FileExistsError(f'Use a new output folder. Existing results in {folder}')
 
-    m = world.build(seed, rough=scale)
+    boxes = None
+    if trial is not None:
+        from . import confined
+        m = confined.build(seed)
+        boxes = confined.BLOCKS
+    else:
+        m = world.build(seed, rough=scale)
     d = mj.MjData(m)
     mj.mj_forward(m, d)
     height = Surface(m, d)
-    if mode in ('ik', 'ik_risk'):
-        walker = Walker(m, d, *world.START)
-    elif mode in ('frozen','frozen_risk'):
-        walker = PolicyWalker(m, d, height, *world.START, frozen=True)
-    else:
-        walker = PolicyWalker(m, d, height, *world.START)
-    if mode in ('risk', 'ik_risk','frozen_risk', 'seam'):
-        nav = RiskExplorer(world.START)
-    else:
-        nav = Explorer(mode if mode in ('nearest','utility') else 'gain', world.START)
     mapper = Mapper(world.WIDTH, world.HEIGHT)
     prior = mapper.grid.copy()
     trace = {k: [] for k in ('time', 'q', 'pose', 'cmd', 'goal', 'phase', 'ranges',
                              'changes', 'values', 'tilt', 'work', 'ppo')}
+    if trial is not None:
+        walker, nav = trial.setup(m, d, height, trace)
+    else:
+        if mode in ('ik', 'ik_risk'):
+            walker = Walker(m, d, *world.START)
+        elif mode in ('frozen','frozen_risk'):
+            walker = PolicyWalker(m, d, height, *world.START, frozen=True)
+        else:
+            walker = PolicyWalker(m, d, height, *world.START)
+        if mode in ('risk', 'ik_risk','frozen_risk', 'seam'):
+            nav = RiskExplorer(world.START)
+        else:
+            nav = Explorer(mode if mode in ('nearest','utility') else 'gain', world.START)
     limit = round(budget / DT)
     q50 = np.empty((limit + 1, m.nq))
     groups, feet = m.geom_group, set(walker.ids)
@@ -82,6 +93,8 @@ def simulate(seed, mode, budget, output, scale=1.):
         tilt = _tilt(d.qpos)
         active = int(bool(getattr(walker, 'active', False)))
         if step:
+            if trial is not None:
+                trial.tick()
             wall, rough = _contacts(d, groups, feet)
             contacts += wall
             rough_ticks += rough
@@ -90,7 +103,8 @@ def simulate(seed, mode, budget, output, scale=1.):
             tilt_sq += tilt**2
 
         # Falling overrides every other outcome, even during the final stop.
-        fallen = tilt > MAX_TILT or d.qpos[2] < MIN_HEIGHT
+        floor = 0. if trial is None else height.centres[int(d.qpos[1]/RES), int(d.qpos[0]/RES)]
+        fallen = tilt > MAX_TILT or d.qpos[2] - floor < MIN_HEIGHT
         if fallen:
             reason = 'fall'
         elif stop is not None and step >= stop:
@@ -103,14 +117,16 @@ def simulate(seed, mode, budget, output, scale=1.):
             # At a fall between scans, preserve the last measurement, without
             # integrating a new view from a tilted or collapsed sensor.
             if not fallen:
-                ranges = scan(m, d, pose)
+                # A horizontal slice above the highest tile and below all slabs.
+                ranges = scan(m, d, pose, plane_z=.17 if trial else None)
                 mapper.update(pose, ranges)
+            planning = mapper.grid if trial is None else trial.observe(mapper.grid, pose)
             v, w = 0., 0.
             if not done and stop is None:
                 if isinstance(nav, RiskExplorer):
-                    nav.observe(mapper.grid, height.observed(mapper.grid), pose,
+                    nav.observe(planning, height.observed(planning), pose,
                                 height.relief(mapper.grid) if mode == "seam" else None)
-                v, w = nav.command(t, pose, mapper.grid, ranges)
+                v, w = nav.command(t, pose, planning, ranges)
                 if nav.issue or nav.finished:
                     v, w = 0., 0.
                     stop = step + BRAKE_STEPS
@@ -139,7 +155,7 @@ def simulate(seed, mode, budget, output, scale=1.):
 
     trace['q50'] = q50[:step + 1]
     trace['elevation'] = height.observed(mapper.grid)
-    score = assess(folder, seed, mode, mapper, trace, nav, budget, reason, peak, contacts)
+    score = assess(folder, seed, mode, mapper, trace, nav, budget, reason, peak, contacts, boxes=boxes)
     # Use the same planar 5 Hz trajectory as assess, before rounding to cm.
     distance = np.linalg.norm(np.diff(np.array(trace['pose'])[:, :2], axis=0), axis=1).sum()
     score.update(scale=scale, control_steps=step, tilt_rms_deg=math.degrees(math.sqrt(tilt_sq / step)),
@@ -149,6 +165,8 @@ def simulate(seed, mode, budget, output, scale=1.):
                  recovery_ticks=getattr(walker, 'recovery_ticks', 0),
                  unpin_ticks=getattr(walker, 'unpin_ticks', 0),
                  ppo_ticks=active_ticks, rough_ticks=rough_ticks)
+    if trial is not None:
+        trial.finish(score)
     (folder / 'metrics.json').write_text(json.dumps(score, indent=2, allow_nan=False) + '\n')
     print(json.dumps(score), flush=True)
     return score
