@@ -1,0 +1,49 @@
+{
+  "mode": "frontier",
+  "policy": "fig3",
+  "seed": 41,
+  "riser_m": 0.075,
+  "steps": 6,
+  "result": "returned",
+  "elapsed_s": 73.04,
+  "scans": 367,
+  "points": 145460,
+  "observed_cells": 11721,
+  "surface_cells": 11779,
+  "coverage": 0.995076,
+  "initial_coverage": 0.100857,
+  "height_mae_m": 4.4e-05,
+  "height_p99_m": 0.000632,
+  "distance_m": 34.585,
+  "final_xy": [
+    1.5837,
+    2.3712
+  ],
+  "home_error_m": 0.217,
+  "feet_per_step": [
+    4,
+    4,
+    4,
+    4,
+    4,
+    4
+  ],
+  "first_support_s": [
+    4.62,
+    5.26,
+    6.26,
+    7.26,
+    8.52,
+    9.8
+  ],
+  "ascent_verified": true,
+  "landing_s": 12.58,
+  "ascent_m": 0.45,
+  "max_tilt_deg": 21.01,
+  "wall_ticks": 0,
+  "roof_ticks": 0,
+  "body_ticks": 0,
+  "under_low_s": 1.66,
+  "ppo_drop_m": 0.0672,
+  "goals": 7
+}
