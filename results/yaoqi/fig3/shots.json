@@ -1,0 +1,20 @@
+[
+  {
+    "route": 7,
+    "ticks": [
+      35,
+      314
+    ],
+    "ground_rise_m": 0.0,
+    "minimum_clearance_m": 0.3309830129146576
+  },
+  {
+    "route": 62,
+    "ticks": [
+      489,
+      394
+    ],
+    "ground_rise_m": 0.38937273621559143,
+    "minimum_clearance_m": 0.65796959400177
+  }
+]
