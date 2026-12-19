@@ -114,6 +114,12 @@ class Explorer:
         self.goal = None
         self.memory = []
 
+    def _routes(self, dist, route):
+        """Candidate costs in cell units and the corresponding route lookup."""
+        return dist, route
+
+    _simplify = staticmethod(simplify)
+
     def plan(self, t, pose, grid):
         xy = pose[:2]
         free = grid == FREE
@@ -126,6 +132,7 @@ class Explorer:
             self.issue = 'no_safe_start'
             self.path = []
             return
+        costs, route = self._routes(dist, route)
         # Frontier cells are on the free side. Ignore isolated pinholes at
         # obstacle boundaries. Stand back from the edge for body clearance.
         edge = free & (counts(unknown, 1) > 0) & (counts(grid == WALL, 2) == 0)
@@ -135,7 +142,7 @@ class Explorer:
             candidates[max(0,y-3):y+4, max(0,x-3):x+4] = False
         ii, jj = np.nonzero(candidates)
         if len(ii):
-            steps = dist[ii, jj]
+            steps = costs[ii, jj]
             if self.mode == 'nearest':
                 k = steps.argmin()
             else:
@@ -175,7 +182,7 @@ class Explorer:
                 self.path = []
                 return
             i, j = ii[k], jj[k]
-        self.path = simplify(xy, route(i, j), safe)
+        self.path = self._simplify(xy, route(i, j), safe)
         self.goal = self.path[-1]
         self.last_progress = t
         self.previous_xy = xy.copy()

@@ -33,6 +33,7 @@ class Walker:
         self.v = self.w = self.lift = 0.
         self.speed_correction = self.yaw_correction = 0.
         self.tick = 0
+        self.work = 0.
         self.goal, _ = self._reference()
         mj.mj_resetData(model, data)
         data.qpos[:7] = [x, y, .29, math.cos(yaw / 2), 0, 0, math.sin(yaw / 2)]
@@ -94,5 +95,6 @@ class Walker:
             tau = (200 * (ref - d.qpos[7:]) + 4 * (qd - d.qvel[6:])
                    + d.qfrc_bias[6:] + feedforward)
             d.ctrl[:] = np.clip(tau, *m.actuator_ctrlrange.T)
+            self.work += np.abs(d.ctrl * d.qvel[6:]).sum() * m.opt.timestep
             mj.mj_step(m, d)
         self.goal = new

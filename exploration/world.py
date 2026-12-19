@@ -1,8 +1,9 @@
-"""A damaged 40 m × 30 m floor in MuJoCo, with a planar walking surface.
+"""A damaged 40 m × 30 m floor in MuJoCo, with optional uneven walking surfaces.
 
 Group 0 contains the solid, scan-visible structures. Group 1 is the floor.
 Groups 2/3 are the original Go2 visuals/collisions. To display group 4 (purely
-decorative debris), set scene_option.geomgroup[4] = 1 when rendering.
+decorative debris) and group 5 (collidable uneven terrain), set
+scene_option.geomgroup[4:6] = 1 when rendering.
 """
 from pathlib import Path
 import xml.etree.ElementTree as ET
@@ -155,8 +156,11 @@ def _decorate(world, rng, kind, bounds, height):
                          rng.choice(palette))
 
 
-def build(seed=42, visual=False):
-    """Build identical physics for simulation and replay, with optional art."""
+def build(seed=42, visual=False, rough=False, xml=False):
+    """Build identical physics for simulation and replay, with optional art.
+
+    rough controls relief height from 0 (flat) to 1 (up to 7 cm).
+    """
     root = ET.parse(MODEL / 'go2.xml').getroot()
     root.find('compiler').set('meshdir', str(MODEL / 'assets'))
     root.find('option').attrib.update(timestep='.0025', iterations='12', ls_iterations='5')
@@ -204,4 +208,9 @@ def build(seed=42, visual=False):
                       rgba=color + ' 1')
         if visual:
             _decorate(world, art_rng, kind, bounds, height)
+    if rough:
+        from .rubble import add_surface
+        add_surface(world, seed, float(rough), obstacles(seed), START)
+    if xml:
+        return root
     return mj.MjModel.from_xml_string(ET.tostring(root, encoding='unicode'))
